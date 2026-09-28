@@ -1530,14 +1530,16 @@ namespace LORICA4
 
         void calc_friction_angles()
         {
-            //residual soil friction angle equals is in units of degrees, from : https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2021GL095311
+            // soil friction angle is in units of degrees, from : https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2021GL095311
             //but we must move into radians for the other calculations
             //for ease, we currently take only topsoil into account
+            //note that the pdf parameters are hard-coded here and not accessible from the interface
             double specific_surface_area_m2_g;
             double min_frict_angle, max_frict_angle, reference_SSA_m2_g, parameter_n;
             double n_exponent = 0;
             double fcoarse, fsand, fsilt, fclay, ffineclay;
-            double peak_friction_angle = 0, resid_friction_angle = 0;
+            double peak_friction_angle_degrees = 0; 
+            //double resid_friction_angle_degrees = 0;
 
             for (int row = 0; row < nr; row++)
             {
@@ -1545,33 +1547,34 @@ namespace LORICA4
                 {
                     if (dtm[row, col] != nodata_value)
                     {//note that specific surface areas from the interface are in m2/kg, we need m2/g:
-                        if (total_layer_mass_kg(row, col, 0) > 0)
+                        double layermass = total_layer_mass_kg(row, col, 0);
+                        if (layermass > 0)
                         {
-                            fcoarse = texture_kg[row, col, 0, 0] / total_layer_mass_kg(row, col, 0);
-                            fsand = texture_kg[row, col, 0, 1] / total_layer_mass_kg(row, col, 0);
-                            fsilt = texture_kg[row, col, 0, 2] / total_layer_mass_kg(row, col, 0);
-                            fclay = texture_kg[row, col, 0, 3] / total_layer_mass_kg(row, col, 0);
-                            ffineclay = texture_kg[row, col, 0, 4] / total_layer_mass_kg(row, col, 0);
+                            fcoarse = texture_kg[row, col, 0, 0] / layermass;
+                            fsand = texture_kg[row, col, 0, 1] / layermass;
+                            fsilt = texture_kg[row, col, 0, 2] / layermass;
+                            fclay = texture_kg[row, col, 0, 3] / layermass;
+                            ffineclay = texture_kg[row, col, 0, 4] / layermass;
                             specific_surface_area_m2_g = (fcoarse * specific_area[0] + fsand * specific_area[1] + fsilt * specific_area[2] + fclay * specific_area[3] + ffineclay * specific_area[4]) * 0.001;
                             //for peak:
-                            min_frict_angle = 8; max_frict_angle = 32; reference_SSA_m2_g = 25; parameter_n = 2.7; n_exponent = (1 / parameter_n) - 1;
-                            peak_friction_angle = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
-                            peak_friction_angle_radians[row, col] = peak_friction_angle / 180 * Math.PI;
+                            min_frict_angle = 8; max_frict_angle = 32; reference_SSA_m2_g = 25; parameter_n = 2.7; n_exponent = -(1 / parameter_n) - 1;
+                            peak_friction_angle_degrees = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
+                            peak_friction_angle_radians[row, col] = peak_friction_angle_degrees / 180 * Math.PI;
                             //for residual:
-                            min_frict_angle = 3.7; max_frict_angle = 30; reference_SSA_m2_g = 25; parameter_n = 3.0; n_exponent = (1 / parameter_n) - 1;
-                            resid_friction_angle = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
-                            resid_friction_angle_radians[row, col] = resid_friction_angle / 180 * Math.PI;
+                            //min_frict_angle = 3.7; max_frict_angle = 30; reference_SSA_m2_g = 25; parameter_n = 3.0; n_exponent = -(1 / parameter_n) - 1;
+                            //resid_friction_angle = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
+                            //resid_friction_angle_radians[row, col] = resid_friction_angle / 180 * Math.PI;
                         }
                         else
                         {
                             peak_friction_angle_radians[row, col] = nodata_value;
-                            resid_friction_angle_radians[row, col] = nodata_value;
+                            //resid_friction_angle_radians[row, col] = nodata_value;
                         }
                     }
                     else
                     {
                         peak_friction_angle_radians[row, col] = nodata_value;
-                        resid_friction_angle_radians[row, col] = nodata_value;
+                        //resid_friction_angle_radians[row, col] = nodata_value;
                     }
                 }
             }
@@ -3057,6 +3060,23 @@ namespace LORICA4
         // Writes vertically lumped rasters for mineral texture and OM, plus key landslide inputs.
         // Call this after calc_friction_angles(), calc_transmissivity(), calc_saturated_density(), calc_soil_cohesion_factor()
         // and (optionally) after a landslide step to include sed/ero/status.
+        
+        void calc_and_write_ls_rasters()
+        {
+            stslope_radians = new double[nr, nc];
+            crrain_m_d = new double[nr, nc];
+            contributing_cells = new double[nr, nc];
+            transmissiv_m2_d = new double[nr, nc];
+            Cohesion_factor = new double[nr, nc];
+            root_cohesion_kPa_new = new double[nr, nc];
+            sat_bd_kg_m3 = new double[nr, nc];
+            peak_friction_angle_radians = new double[nr, nc];
+            resid_friction_angle_radians = new double[nr, nc];
+            calculate_critical_rain();
+            write_landslide_rasters();
+        }
+
+
         void write_landslide_rasters()
         {
             try
@@ -3206,10 +3226,13 @@ namespace LORICA4
                 out_double(prefix + "stslope_radians.asc", stslope_radians);
 
                 // If a landslide step has been run, these may be meaningful to export as well
-                out_double(prefix + "slide_erosion_m.asc", ero_slid_m);
-                out_double(prefix + "slide_deposit_m.asc", sed_slid_m);
-                out_double(prefix + "remaining_verticalsize_m.asc", remaining_vertical_size_m);
-                out_short(prefix + "slide_status.asc", slidestatus); // integer codes 0..5
+                if (landslide_active)
+                {
+                    out_double(prefix + "slide_erosion_m.asc", ero_slid_m);
+                    out_double(prefix + "slide_deposit_m.asc", sed_slid_m);
+                    out_double(prefix + "remaining_verticalsize_m.asc", remaining_vertical_size_m);
+                    out_short(prefix + "slide_status.asc", slidestatus); // integer codes 0..5
+                }
 
             }
             catch (Exception ex)

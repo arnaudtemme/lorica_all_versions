@@ -6187,6 +6187,7 @@ namespace LORICA4
                     contributing_cells = new double[nr, nc];
                     transmissiv_m2_d = new double[nr, nc];
                     Cohesion_factor = new double[nr, nc];
+                    root_cohesion_kPa_new = new double[nr, nc];
                     sat_bd_kg_m3 = new double[nr, nc];
                     peak_friction_angle_radians = new double[nr, nc];
                     resid_friction_angle_radians = new double[nr, nc];
@@ -7541,6 +7542,8 @@ namespace LORICA4
                     }
                 }
 
+
+                calc_and_write_ls_rasters();
 
                 //out_double(workdir + "\\" + run_number + "_" + t_out + "_out_infiltration.asc", infil);  //aaaa
                 //out_double(workdir + "\\" + run_number + "_" + t_out + "_out_evapotranspiration.asc", evapotranspiration);  //aaaa
