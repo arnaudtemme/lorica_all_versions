@@ -237,7 +237,7 @@ namespace LORICA4
                 }
 
                 // displaysoil(0, 0);
-                // Debug.WriteLine("Total catchment mass = " + total_catchment_mass_decimal());
+                // Debug.WriteLine("Total catchment mass = " + total_catchment_mass_double());
 
                 //displaysoil(50, 0);
                 //writesoil(0, 0);
@@ -519,7 +519,7 @@ namespace LORICA4
                                 ero_slid_m[row, col] = 0;
                                 old_SOM_in_transport_kg[row, col] = 0;
                                 remaining_vertical_size_m[row, col] = 0;
-                                sat_bd_kg_m3[row, col] = 0;
+                                for (int lay = 0; lay < max_soil_layers; lay++) { sat_bd_kg_m3[row, col,lay] = 0; }
                                 sed_slid_m[row, col] = 0;
                                 slidestatus[row, col] = 0;
                                 young_SOM_in_transport_kg[row, col] = 0;
@@ -529,7 +529,7 @@ namespace LORICA4
                                     sediment_in_transport_kg[row, col, material] = 0;
                                 }
 
-                                root_cohesion_kPa_new[row, col]= Convert.ToDouble(root_coh_box.Text); //AleG 
+                                surface_root_cohesion_kPa[row, col]= 0;
 
                             }
                             if (soildepth_m[row, col] < 0.0 && soildepth_m[row, col] != nodata_value) { soildepth_error += soildepth_m[row, col]; soildepth_m[row, col] = 2; }
@@ -660,7 +660,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap1;
                                         K_fac[row, col] *= kfac1;
                                         bio_protection[row, col] *= bioprot1;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh1;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh1;
                                     }
                                     if (landuse[row, col] == 2)
                                     {
@@ -668,7 +668,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap2;
                                         K_fac[row, col] *= kfac2;
                                         bio_protection[row, col] *= bioprot2;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh2;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh2;
                                     }
                                     if (landuse[row, col] == 3)
                                     {
@@ -676,7 +676,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap3;
                                         K_fac[row, col] *= kfac3;
                                         bio_protection[row, col] *= bioprot3;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh3;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh3;
                                     }
                                     if (landuse[row, col] == 4)
                                     {
@@ -684,7 +684,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap4;
                                         K_fac[row, col] *= kfac4;
                                         bio_protection[row, col] *= bioprot4;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh4;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh4;
                                     }
                                     if (landuse[row, col] == 5)
                                     {
@@ -692,7 +692,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap5;
                                         K_fac[row, col] *= kfac5;
                                         bio_protection[row, col] *= bioprot5;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh5;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh5;
                                     }
                                     if (landuse[row, col] == 6)
                                     {
@@ -700,7 +700,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap6;
                                         K_fac[row, col] *= kfac6;
                                         bio_protection[row, col] *= bioprot6;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh6;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh6;
                                     }
                                     if (landuse[row, col] == 7)
                                     {
@@ -708,7 +708,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap7;
                                         K_fac[row, col] *= kfac7;
                                         bio_protection[row, col] *= bioprot7;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh7;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh7;
                                     }
                                     if (landuse[row, col] == 8)
                                     {
@@ -716,7 +716,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap8;
                                         K_fac[row, col] *= kfac8;
                                         bio_protection[row, col] *= bioprot8;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh8;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh8;
                                     }
                                     if (landuse[row, col] == 9)
                                     {
@@ -724,7 +724,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap9;
                                         K_fac[row, col] *= kfac9;
                                         bio_protection[row, col] *= bioprot9;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh9;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh9;
                                     }
                                     if (landuse[row, col] == 10)
                                     {
@@ -732,7 +732,7 @@ namespace LORICA4
                                         evapotranspiration[row, col] *= evap10;
                                         K_fac[row, col] *= kfac10;
                                         bio_protection[row, col] *= bioprot10;
-                                        root_cohesion_kPa_new[row, col] *= rootcoh10;
+                                        surface_root_cohesion_kPa[row, col] *= rootcoh10;
                                     }
                                 }
                             } //nodata
@@ -752,7 +752,7 @@ namespace LORICA4
                 }
 
                 // displaysoil(0, 0);
-                // Debug.WriteLine("Total catchment mass = " + total_catchment_mass_decimal());
+                // Debug.WriteLine("Total catchment mass = " + total_catchment_mass_double());
 
                 //displaysoil(50, 0);
                 //writesoil(0, 0);
@@ -1265,7 +1265,6 @@ namespace LORICA4
                             ero_slid_m[row, col] = 0;
                             old_SOM_in_transport_kg[row, col] = 0;
                             remaining_vertical_size_m[row, col] = 0;
-                            sat_bd_kg_m3[row, col] = 0;
                             sed_slid_m[row, col] = 0;
                             slidestatus[row, col] = 0;
                             young_SOM_in_transport_kg[row, col] = 0;
@@ -1273,7 +1272,10 @@ namespace LORICA4
                             {
                                 sediment_in_transport_kg[row, col, material] = 0;
                             }
-
+                            for (int lay = 0; lay < max_soil_layers; lay++)
+                            {
+                                sat_bd_kg_m3[row, col, lay] = 0;
+                            }
                             //sum_landsliding[row, col] = 0; 
                         } //AleG total_sum_tillage = 0; 
                         if (soildepth_m[row, col] < 0.0) { soildepth_error += soildepth_m[row, col]; soildepth_m[row, col] = 0; }
@@ -1375,7 +1377,9 @@ namespace LORICA4
                 bool top_of_profile = true;
 
                 int n_shifts = 0;
-                Decimal mass_before = total_soil_mass_kg_decimal(row2, col2);
+#if DEBUG
+                double mass_before = total_soil_mass_kg_double(row2, col2);
+#endif
                 //Debug.WriteLine("rel2");
                 for (int lay2 = 0; lay2 < max_soil_layers; lay2++)
                 {
@@ -1409,12 +1413,14 @@ namespace LORICA4
                 // Debug.WriteLine("rel3");
                 if (shift_layers == true)
                 {
-                    Decimal mass_after = total_soil_mass_kg_decimal(row2, col2);
-                    if (Math.Round(mass_before - mass_after) > Convert.ToDecimal(0.0000001))
+#if DEBUG
+                    double mass_after = total_soil_mass_kg_double(row2, col2);
+                    if (Math.Round(mass_before - mass_after) > (0.0000001))
                     {
                         Debug.WriteLine("Loss of soil data during removal of empty layers");
                         displaysoil(row2, col2);
                     }
+#endif
 
                 }
 
@@ -1547,8 +1553,10 @@ namespace LORICA4
                     }
                     grains_splitlayer = OSL_grainages[rowwer, coller, lay_split].Length;
                 }
-                Decimal old_mass_soil;
-                old_mass_soil = total_soil_mass_kg_decimal(rowwer, coller);
+#if DEBUG
+                double old_mass_soil;
+                old_mass_soil = total_soil_mass_kg_double(rowwer, coller);
+#endif
 
                 //splitting will increase the number of layers. If this splits beyond the max number of layers, then combine the bottom two layers
                 // This is not a problem when the second last layer will be split, as it will give a part of its material to the bottom layer without creating a new layer
@@ -1565,10 +1573,12 @@ namespace LORICA4
                         catch { Debug.WriteLine(" failed to combine layers to prepare for splitting "); }
                     }
 
-                    if (Math.Abs(old_mass_soil - total_soil_mass_kg_decimal(rowwer, coller)) > Convert.ToDecimal(0.0001))
+#if DEBUG
+                    if (Math.Abs(old_mass_soil - total_soil_mass_kg_double(rowwer, coller)) > (0.0001))
                     {
-                        Debug.WriteLine("err_spl_1 {0}", total_soil_mass_kg_decimal(rowwer, coller));
+                        Debug.WriteLine("err_spl_1 {0}", total_soil_mass_kg_double(rowwer, coller));
                     }
+#endif
 
                     // now we can move all layers down below the one we want to split
                     for (laynum = max_soil_layers - 1; laynum >= lay_split + 2; laynum--)
@@ -1576,12 +1586,14 @@ namespace LORICA4
                         transfer_material_between_layers(rowwer, coller, laynum - 1, rowwer, coller, laynum, 1);
                     }
 
-                    if (Math.Abs(old_mass_soil - total_soil_mass_kg_decimal(rowwer, coller)) > Convert.ToDecimal(0.00001))
+#if DEBUG
+                    if (Math.Abs(old_mass_soil - total_soil_mass_kg_double(rowwer, coller)) > (0.00001))
                     {
-                        Debug.WriteLine("err_spl_2 {0}", total_soil_mass_kg_decimal(rowwer, coller));
+                        Debug.WriteLine("err_spl_2 {0}", total_soil_mass_kg_double(rowwer, coller));
                         // Debugger.Break();
                         // old_mass_soil = total_soil_mass(rowwer, coller);
                     }
+#endif
                 }
 
                 // determine splitting ratio based on variable layer thickness. div is the fraction that stays behind
@@ -1648,7 +1660,9 @@ namespace LORICA4
                 int totalgrains_start = 0;
                 if (OSL_checkbox.Checked) { for (int lay_OSL = 0; lay_OSL < max_soil_layers; lay_OSL++) { totalgrains_start += OSL_grainages[rowwer, coller, lay_OSL].Length; } }
 
-                decimal old_soil_mass1 = total_soil_mass_kg_decimal(rowwer, coller);
+#if DEBUG
+                double old_soil_mass1 = total_soil_mass_kg_double(rowwer, coller);
+#endif
 
                 // transport all material from lay_to to lay_from
                 transfer_material_between_layers(rowwer, coller, lay2, rowwer, coller, lay1, 1);
@@ -1682,7 +1696,9 @@ namespace LORICA4
                 }
                 //Debug.WriteLine("cl4");
 
-                decimal new_soil_mass1 = total_soil_mass_kg_decimal(rowwer, coller);
+#if DEBUG
+                double new_soil_mass1 = total_soil_mass_kg_double(rowwer, coller);
+#endif
                 //if (Math.Abs(old_soil_mass1 - new_soil_mass1) > 0.00000001) { displaysoil(rowwer, coller); Debugger.Break(); }
                 double mass_after = total_layer_mass_kg(rowwer, coller, lay1);
                 if (Math.Abs(mass_before - mass_after) > 0.0001)

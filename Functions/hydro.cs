@@ -333,7 +333,7 @@ namespace LORICA4
                     depth = 0;
                     tex_topsoil = new double[7];
                     lay = 0;
-                    if (total_soil_mass_kg_decimal(row, col) > 0)
+                    if (total_soil_mass_kg_double(row, col) > 0)
                     {
                         while (depth <= 0.5 & lay < max_soil_layers)
                         {

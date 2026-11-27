@@ -181,18 +181,27 @@ namespace LORICA4
             return (check);
         }
 
-        decimal total_soil_mass_kg_decimal(int rowmass, int colmass)
+        // Kahan compensated summation: keeps ~1e-15 relative accuracy at double speed
+        double total_soil_mass_kg_double(int rowmass, int colmass)
         {
-            decimal tot_mass = 0;
+            double tot_mass = 0, comp = 0;
             for (int lay = 0; lay < max_soil_layers; lay++)
             {
                 for (int ii = 0; ii < n_texture_classes; ii++)
                 {
-                    tot_mass += Convert.ToDecimal(texture_kg[rowmass, colmass, lay, ii]);
-
+                    double y = texture_kg[rowmass, colmass, lay, ii] - comp;
+                    double t = tot_mass + y;
+                    comp = (t - tot_mass) - y;
+                    tot_mass = t;
                 }
-                tot_mass += Convert.ToDecimal(old_SOM_kg[rowmass, colmass, lay]);
-                tot_mass += Convert.ToDecimal(young_SOM_kg[rowmass, colmass, lay]);
+                double y1 = old_SOM_kg[rowmass, colmass, lay] - comp;
+                double t1 = tot_mass + y1;
+                comp = (t1 - tot_mass) - y1;
+                tot_mass = t1;
+                double y2 = young_SOM_kg[rowmass, colmass, lay] - comp;
+                double t2 = tot_mass + y2;
+                comp = (t2 - tot_mass) - y2;
+                tot_mass = t2;
             }
 
             return (tot_mass);
@@ -317,9 +326,10 @@ namespace LORICA4
             return (tot_mass);
         }
 
-        decimal total_catchment_mass_decimal()
+        // Kahan compensated summation: keeps ~1e-15 relative accuracy at double speed
+        double total_catchment_mass_double()
         {
-            decimal tot_mass = 0;
+            double tot_mass = 0, comp = 0;
             for (int rowmass = 0; rowmass < nr; rowmass++)
             {
                 for (int colmass = 0; colmass < nc; colmass++)
@@ -328,10 +338,19 @@ namespace LORICA4
                     {
                         for (ii = 0; ii < 5; ii++)
                         {
-                            tot_mass += Convert.ToDecimal(texture_kg[rowmass, colmass, lay, ii]);
+                            double y = texture_kg[rowmass, colmass, lay, ii] - comp;
+                            double t = tot_mass + y;
+                            comp = (t - tot_mass) - y;
+                            tot_mass = t;
                         }
-                        tot_mass += Convert.ToDecimal(old_SOM_kg[rowmass, colmass, lay]);
-                        tot_mass += Convert.ToDecimal(young_SOM_kg[rowmass, colmass, lay]);
+                        double y1 = old_SOM_kg[rowmass, colmass, lay] - comp;
+                        double t1 = tot_mass + y1;
+                        comp = (t1 - tot_mass) - y1;
+                        tot_mass = t1;
+                        double y2 = young_SOM_kg[rowmass, colmass, lay] - comp;
+                        double t2 = tot_mass + y2;
+                        comp = (t2 - tot_mass) - y2;
+                        tot_mass = t2;
                     }
                 }
             }

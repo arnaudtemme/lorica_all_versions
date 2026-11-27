@@ -36,7 +36,9 @@ namespace LORICA4
             // Reset the accumulator for this timestep/run (assuming it's a field)
             total_phys_weathered_mass_kg = 0.0;
 
-            decimal old_mass_kg = total_catchment_mass_decimal();
+#if DEBUG
+            double old_mass_kg = total_catchment_mass_double();
+#endif
 
             Debug.WriteLine("phys weath started");
 
@@ -232,16 +234,18 @@ namespace LORICA4
             }
 
             // Mass conservation check with absolute + relative tolerance
-            decimal new_mass_kg = total_catchment_mass_decimal();
-            decimal diff = Math.Abs(old_mass_kg - new_mass_kg);
-            decimal relTol = old_mass_kg != 0m ? Math.Abs(old_mass_kg) * 1e-12m : 0m;
-            decimal absTol = 0.0001m;
-            decimal tol = (relTol > absTol) ? relTol : absTol;
+#if DEBUG
+            double new_mass_kg = total_catchment_mass_double();
+            double diff = Math.Abs(old_mass_kg - new_mass_kg);
+            double relTol = old_mass_kg != 0.0 ? Math.Abs(old_mass_kg) * 1e-12 : 0.0;
+            double absTol = 0.0001;
+            double tol = (relTol > absTol) ? relTol : absTol;
 
             if (diff > tol)
             {
                 Debug.WriteLine("err_spw1");
             }
+#endif
         }
 
         void SPITS_soil_physical_weathering()  //calculate sedimentary rock (siltstone, limestone) physical weathering
@@ -538,8 +542,12 @@ namespace LORICA4
                 total_mass_bioturbed_kg = 0;
                 double[,] temp_tex_som_kg = new double[max_soil_layers, 7]; // this will hold temporary changed values of texture until all bioturbation is done
                 double[] layer_0 = new double[7], layer_0_after = new double[7];
+#if DEBUG
                 double mass_top_before = 0, mass_top_after = 0;
-                decimal mass_soil_before = 0, mass_soil_after = 0;
+#endif
+#if DEBUG
+                double mass_soil_before = 0, mass_soil_after = 0;
+#endif
                 double total_BT_transport_kgm = 0;
                 double total_young_som_kg, total_old_som_kg;
                 //if (CN_checkbox.Checked) { CN_before = total_CNs(); }
@@ -557,8 +565,12 @@ namespace LORICA4
                                     update_all_layer_thicknesses(row, col);
                                     total_young_som_kg = 0; total_old_som_kg = 0;
 
-                                    mass_soil_before = total_soil_mass_kg_decimal(row, col);
+#if DEBUG
+                                    mass_soil_before = total_soil_mass_kg_double(row, col);
+#endif
+#if DEBUG
                                     mass_top_before = total_layer_mass_kg(row, col, 0);
+#endif
                                     total_soil_thickness_m = 0;
                                     for (layer = 0; layer < max_soil_layers; layer++)
                                     {
@@ -868,14 +880,20 @@ namespace LORICA4
                                     } //end for layer
                                       // if (findnegativetexture()) { Debugger.Break(); }
 
-                                    mass_soil_after = total_soil_mass_kg_decimal(row, col);
+#if DEBUG
+                                    mass_soil_after = total_soil_mass_kg_double(row, col);
+#endif
+#if DEBUG
                                     mass_top_after = total_layer_mass_kg(row, col, 0);
+#endif
 
-                                    if (Math.Abs(mass_soil_before - mass_soil_after) > Convert.ToDecimal(1E-8) | Math.Abs(mass_top_before - mass_top_after) > 1E-8)
+#if DEBUG
+                                    if (Math.Abs(mass_soil_before - mass_soil_after) > (1E-8) | Math.Abs(mass_top_before - mass_top_after) > 1E-8)
                                     {
                                         Debug.WriteLine("Mass loss during bioturbation");
                                         // Debugger.Break(); 
                                     }
+#endif
 
                                 } // end dtm!=nodata_value
                             }
@@ -888,8 +906,12 @@ namespace LORICA4
                                 update_all_layer_thicknesses(row, col);
                                 total_young_som_kg = 0; total_old_som_kg = 0;
 
-                                mass_soil_before = total_soil_mass_kg_decimal(row, col);
+#if DEBUG
+                                mass_soil_before = total_soil_mass_kg_double(row, col);
+#endif
+#if DEBUG
                                 mass_top_before = total_layer_mass_kg(row, col, 0);
+#endif
                                 total_soil_thickness_m = 0;
                                 for (layer = 0; layer < max_soil_layers; layer++)
                                 {
@@ -1199,14 +1221,20 @@ namespace LORICA4
                                 } //end for layer
                                   // if (findnegativetexture()) { Debugger.Break(); }
 
-                                mass_soil_after = total_soil_mass_kg_decimal(row, col);
+#if DEBUG
+                                mass_soil_after = total_soil_mass_kg_double(row, col);
+#endif
+#if DEBUG
                                 mass_top_after = total_layer_mass_kg(row, col, 0);
+#endif
 
-                                if (Math.Abs(mass_soil_before - mass_soil_after) > Convert.ToDecimal(1E-8) | Math.Abs(mass_top_before - mass_top_after) > 1E-8)
+#if DEBUG
+                                if (Math.Abs(mass_soil_before - mass_soil_after) > (1E-8) | Math.Abs(mass_top_before - mass_top_after) > 1E-8)
                                 {
                                     Debug.WriteLine("Mass loss during bioturbation");
                                     // Debugger.Break(); 
                                 }
+#endif
 
                             } // end dtm!=nodata_value
                         }
@@ -1241,8 +1269,12 @@ namespace LORICA4
                 total_mass_bioturbed_kg = 0;
                 double[,] temp_tex_som_kg = new double[max_soil_layers, 7]; // this will hold temporary changed values of texture until all bioturbation is done
                 double[] layer_0 = new double[7], layer_0_after = new double[7];
+#if DEBUG
                 double mass_top_before = 0, mass_top_after = 0;
-                decimal mass_soil_before = 0, mass_soil_after = 0;
+#endif
+#if DEBUG
+                double mass_soil_before = 0, mass_soil_after = 0;
+#endif
                 double total_BT_transport_kgm = 0;
                 double bioturbated_fraction;
                 //if (CN_checkbox.Checked) { CN_before = total_CNs(); }
@@ -1259,8 +1291,12 @@ namespace LORICA4
                                 {
                                     remove_empty_layers(row, col);
                                     update_all_layer_thicknesses(row, col);
-                                    mass_soil_before = total_soil_mass_kg_decimal(row, col);
+#if DEBUG
+                                    mass_soil_before = total_soil_mass_kg_double(row, col);
+#endif
+#if DEBUG
                                     mass_top_before = total_layer_mass_kg(row, col, 0);
+#endif
                                     total_soil_thickness_m = total_soil_thickness(row, col);
 
                                     //here we calculate the first quantity: how much bioturbation kg needs to happen in this location
@@ -1298,14 +1334,20 @@ namespace LORICA4
                                     total_BT_transport_kgm += 0;
                                     // now we know the new, bioturbated amounts in every layer in this row col, let's store them in the main texture_kg variables
 
-                                    mass_soil_after = total_soil_mass_kg_decimal(row, col);
+#if DEBUG
+                                    mass_soil_after = total_soil_mass_kg_double(row, col);
+#endif
+#if DEBUG
                                     mass_top_after = total_layer_mass_kg(row, col, 0);
+#endif
 
-                                    if (Math.Abs(mass_soil_before - mass_soil_after) > Convert.ToDecimal(1E-8))
+#if DEBUG
+                                    if (Math.Abs(mass_soil_before - mass_soil_after) > (1E-8))
                                     {
                                         Debug.WriteLine("Mass loss during bioturbation");
                                         // Debugger.Break(); 
                                     }
+#endif
 
                                 } // end dtm!=nodata_value
                             }
@@ -1316,8 +1358,12 @@ namespace LORICA4
                             {
                                 remove_empty_layers(row, col);
                                 update_all_layer_thicknesses(row, col);
-                                mass_soil_before = total_soil_mass_kg_decimal(row, col);
+#if DEBUG
+                                mass_soil_before = total_soil_mass_kg_double(row, col);
+#endif
+#if DEBUG
                                 mass_top_before = total_layer_mass_kg(row, col, 0);
+#endif
                                 total_soil_thickness_m = total_soil_thickness(row, col);
 
                                 //here we calculate the first quantity: how much bioturbation kg needs to happen in this location
@@ -1355,14 +1401,20 @@ namespace LORICA4
                                 total_BT_transport_kgm += 0;
                                 // now we know the new, bioturbated amounts in every layer in this row col, let's store them in the main texture_kg variables
 
-                                mass_soil_after = total_soil_mass_kg_decimal(row, col);
+#if DEBUG
+                                mass_soil_after = total_soil_mass_kg_double(row, col);
+#endif
+#if DEBUG
                                 mass_top_after = total_layer_mass_kg(row, col, 0);
+#endif
 
-                                if (Math.Abs(mass_soil_before - mass_soil_after) > Convert.ToDecimal(1E-8))
+#if DEBUG
+                                if (Math.Abs(mass_soil_before - mass_soil_after) > (1E-8))
                                 {
                                     Debug.WriteLine("Mass loss during bioturbation");
                                     // Debugger.Break(); 
                                 }
+#endif
 
                             } // end dtm!=nodata_value
                         }
@@ -1424,7 +1476,9 @@ namespace LORICA4
                                 double[] upheaved_cosmo_nuclides = new double[n_cosmo]; // contains cosmogenic nuclides
 
                                 // take material from layers to mix
-                                decimal mass_soil_before = total_soil_mass_kg_decimal(uphrow, uphcol);
+#if DEBUG
+                                double mass_soil_before = total_soil_mass_kg_double(uphrow, uphcol);
+#endif
                                 double fraction_mixed_layer;
                                 for (int lay = 0; lay <= completelayers; lay++) // Includes partial layer, will be selective taken up
                                 {
@@ -1569,11 +1623,15 @@ namespace LORICA4
                                     if (totalgrains_start != totalgrains_end) { Debugger.Break(); }
                                 }
 
-                                decimal mass_soil_after = total_soil_mass_kg_decimal(uphrow, uphcol);
-                                if (Math.Abs(mass_soil_before - mass_soil_after) > Convert.ToDecimal(0.0001))
+#if DEBUG
+                                double mass_soil_after = total_soil_mass_kg_double(uphrow, uphcol);
+#endif
+#if DEBUG
+                                if (Math.Abs(mass_soil_before - mass_soil_after) > (0.0001))
                                 {
                                     Debug.WriteLine("err_ti2");
                                 }
+#endif
                             }
                         }
                     }
@@ -1608,7 +1666,9 @@ namespace LORICA4
                             double[] upheaved_cosmo_nuclides = new double[n_cosmo]; // contains cosmogenic nuclides
 
                             // take material from layers to mix
-                            decimal mass_soil_before = total_soil_mass_kg_decimal(uphrow, uphcol);
+#if DEBUG
+                            double mass_soil_before = total_soil_mass_kg_double(uphrow, uphcol);
+#endif
                             double fraction_mixed_layer;
                             //if (uphrow == 617 && uphcol == 560) { Debug.WriteLine(" taking material from layers"); }
                             for (int lay = 0; lay <= completelayers; lay++) // Includes partial layer, will be selective taken up
@@ -1763,11 +1823,15 @@ namespace LORICA4
                                 if (totalgrains_start != totalgrains_end) { Debugger.Break(); }
                             }
 
-                            decimal mass_soil_after = total_soil_mass_kg_decimal(uphrow, uphcol);
-                            if (Math.Abs(mass_soil_before - mass_soil_after) > Convert.ToDecimal(0.0001))
+#if DEBUG
+                            double mass_soil_after = total_soil_mass_kg_double(uphrow, uphcol);
+#endif
+#if DEBUG
+                            if (Math.Abs(mass_soil_before - mass_soil_after) > (0.0001))
                             {
                                 Debug.WriteLine("err_ti2");
                             }
+#endif
                         }
                     }
                 }

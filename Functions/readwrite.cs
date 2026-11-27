@@ -1575,6 +1575,7 @@ namespace LORICA4
                 minimum_slope_for_movement_tan_textbox.Text = GetStr(d, "minimum_slope_for_movement_tan", minimum_slope_for_movement_tan_textbox.Text);
                 runout_ratio_textbox.Text = GetStr(d, "runout_ratio", runout_ratio_textbox.Text); //AleG
                 root_coh_box.Text = GetStr(d, "root_coh", root_coh_box.Text); //AleG
+                root_coh_depth_decay_box.Text = GetStr(d, "root_coh_decay", root_coh_depth_decay_box.Text); //AleG
 
             });
 
@@ -1914,13 +1915,17 @@ namespace LORICA4
             });
 
             var luKeys = new List<string>();
-            for (int i = 1; i <= 10; i++)
-            {
-                luKeys.Add("LU" + i + "_Ero");
-                luKeys.Add("LU" + i + "_Inf");
-                luKeys.Add("LU" + i + "_Evap");
-                luKeys.Add("LU" + i + "_RootC");
-            }
+                for (int i = 1; i <= 10; i++)
+                {
+                    luKeys.Add("LU" + i + "_Ero");
+                    luKeys.Add("LU" + i + "_Inf");
+                    luKeys.Add("LU" + i + "_Evap");
+                    luKeys.Add("LU" + i + "_BioProt");
+                    luKeys.Add("LU" + i + "_OM");
+                    luKeys.Add("LU" + i + "_Till");
+                    luKeys.Add("LU" + i + "_Biot");
+                    luKeys.Add("LU" + i + "_RootC");
+                }
             ApplySection("Landuse_parameters", luKeys, d =>
             {
                 for (int i = 1; i <= 10; i++)
@@ -2038,6 +2043,7 @@ namespace LORICA4
                 xwriter.WriteElementString("minimum_slope_for_movement_tan", minimum_slope_for_movement_tan_textbox.Text);
                 xwriter.WriteElementString("runout_ratio", runout_ratio_textbox.Text);
                 xwriter.WriteElementString("root_coh", root_coh_box.Text); //AleG
+                xwriter.WriteElementString("root_coh_decay", root_coh_depth_decay_box.Text); //AleG
                 xwriter.WriteEndElement();
 
                 xwriter.WriteStartElement("Creep");
@@ -2353,7 +2359,7 @@ namespace LORICA4
                 xwriter.WriteElementString("LU4_Ero", landuse_determinator.LU4_Ero_textbox.Text);
                 xwriter.WriteElementString("LU4_Inf", landuse_determinator.LU4_Inf_textbox.Text);
                 xwriter.WriteElementString("LU4_Evap", landuse_determinator.LU4_Evap_textbox.Text);
-                xwriter.WriteElementString("LU1_BioProt", landuse_determinator.LU4_BioProt_textbox.Text);
+                xwriter.WriteElementString("LU4_BioProt", landuse_determinator.LU4_BioProt_textbox.Text);
                 xwriter.WriteElementString("LU4_OM", landuse_determinator.LU4_OM_textbox.Text);
                 xwriter.WriteElementString("LU4_Till", landuse_determinator.LU4_Till_textbox.Text);
                 xwriter.WriteElementString("LU4_Biot", landuse_determinator.LU4_BiotR_textbox.Text);

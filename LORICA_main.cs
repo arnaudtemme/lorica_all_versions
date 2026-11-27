@@ -178,7 +178,14 @@ namespace LORICA4
                     litter_kg,                     // Litter contents (Luxembourg case study)
                     CN_in_transport,                // Tracking cosmogenic nuclides
                     lay_old_SOM_in_transport_kg,
-                    lay_young_SOM_in_transport_kg;
+                    lay_young_SOM_in_transport_kg, // matrix with bulk density values [g/cm3];
+                    sat_bd_kg_m3,                // saturated bd for row,col,layer
+                    peak_friction_angle_radians,
+                    Cohesion_factor,              // matrix with combined cohesion [-] values
+                    root_cohesion_kPa,
+                    soil_cohesion_kPa,
+                    Ksat_m_d;              // matrix with Ksat [m/d] values
+
 
         double[,]   // double matrices - these are huge memory-eaters and should be minimized 
                     // they only get that memory later, and only when needed
@@ -219,12 +226,8 @@ namespace LORICA4
                     evapotranspiration,
                     stslope_radians,		    // matrix with steepest descent local slope [rad]
                     crrain_m_d,             // matrix with critical steady state rainfall for landsliding [m/d]
+                    failure_depth_m,   // vertical depth of that plane
                     contributing_cells,               // matrix with number of contributing draining cells, multiple flow [-]
-                    transmissiv_m2_d,              // matrix with transmissivity [m/d] values
-                    Cohesion_factor,              // matrix with combined cohesion [-] values
-                    sat_bd_kg_m3,              // matrix with bulk density values [g/cm3]
-                    peak_friction_angle_radians,
-                    resid_friction_angle_radians,         // matrix with angle of internal friction values [rad]??? or [degrees]???
                     ero_slid_m, sed_slid_m,
                     lake_sed_m,         //the thickness of lake sediment
                     rain_m,
@@ -234,9 +237,9 @@ namespace LORICA4
                     tpi,            //topographic position index
                     hornbeam_cover_fraction, //hornbeam fraction Lux
                     observations,
-                    root_cohesion_kPa_new,
                     coarsemap_perc, //coarsemap
-                    bio_protection, //AleG
+                    bio_protection, //to reduce erosion by biological protection (roots etc)
+                    surface_root_cohesion_kPa, // for landsliding
                     remaining_vertical_size_m;  //for landslides
 
         int[,]  // integer matrices
@@ -247,7 +250,9 @@ namespace LORICA4
                     treefall_count,     // count number of tree falls
                     age_rast_yr,       //age raster for proglacial mode - raster representing the year in which the glacier was last recorded at a certain location
                     vegetation_type,
+                    failure_layer,        // index of the layer whose base is the failure plane (-1 = none)
                     glacier_cell;//Proglaciar
+
         short[,] slidestatus;
 
         int[,,][] OSL_grainages, OSL_depositionages, OSL_surfacedcount;
@@ -524,6 +529,8 @@ namespace LORICA4
         private TextBox clay_neoform_constant_textbox;
         private Label label36;
         private TextBox root_coh_box;
+        private Label label48;
+        private TextBox root_coh_depth_decay_box;
         private Label label45;
 
 
@@ -657,7 +664,6 @@ namespace LORICA4
         private TextBox text_ls_rel_rain_intens;
         private TextBox text_ls_abs_rain_intens;
         private Label label18;
-        private PictureBox pictureBox4;
         private CheckBox Landslide_checkbox;
         private TabPage Tectonics;
         private GroupBox groupBox14;
@@ -898,7 +904,7 @@ namespace LORICA4
         double
         advection_erodibility,
         erodibility_value_m, //AleG
-        root_cohesion_kPa, //AleG
+        //root_cohesion_kPa, //AleG removed here, added to landsliding
         P_act,
         m, n,				        // capacity slope and discharge exponents
         erosion_threshold_kg,
@@ -1201,7 +1207,6 @@ namespace LORICA4
             System.Windows.Forms.Label label42;
             System.Windows.Forms.Label label43;
             System.Windows.Forms.TabPage Landsliding;
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Mother_form));
             System.Windows.Forms.Label SOM_algorthm_textbox;
             System.Windows.Forms.Label label_bt_mounding_rate;
             System.Windows.Forms.Label label_bt_depthfunction;
@@ -1210,6 +1215,7 @@ namespace LORICA4
             System.Windows.Forms.Label label32;
             System.Windows.Forms.Label label60;
             System.Windows.Forms.Label label37;
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Mother_form));
             this.label36 = new System.Windows.Forms.Label();
             this.root_coh_box = new System.Windows.Forms.TextBox();
             this.label22 = new System.Windows.Forms.Label();
@@ -1227,7 +1233,6 @@ namespace LORICA4
             this.text_ls_rel_rain_intens = new System.Windows.Forms.TextBox();
             this.text_ls_abs_rain_intens = new System.Windows.Forms.TextBox();
             this.label18 = new System.Windows.Forms.Label();
-            this.pictureBox4 = new System.Windows.Forms.PictureBox();
             this.Landslide_checkbox = new System.Windows.Forms.CheckBox();
             this.mainMenu1 = new System.Windows.Forms.MainMenu(this.components);
             this.menuItemConfigFile = new System.Windows.Forms.MenuItem();
@@ -1594,6 +1599,8 @@ namespace LORICA4
             this.coarsemap_input_filename_textbox = new System.Windows.Forms.TextBox();
             this.coarsemap_checkbox = new System.Windows.Forms.CheckBox();
             this.timer1 = new System.Windows.Forms.Timer(this.components);
+            this.root_coh_depth_decay_box = new System.Windows.Forms.TextBox();
+            this.label48 = new System.Windows.Forms.Label();
             label6 = new System.Windows.Forms.Label();
             label76 = new System.Windows.Forms.Label();
             label75 = new System.Windows.Forms.Label();
@@ -1632,7 +1639,6 @@ namespace LORICA4
             label37 = new System.Windows.Forms.Label();
             Landsliding.SuspendLayout();
             this.groupBox18.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.pictureBox4)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.InfoStatusPanel)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.TimeStatusPanel)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.ScenarioStatusPanel)).BeginInit();
@@ -1930,6 +1936,8 @@ namespace LORICA4
             // 
             // Landsliding
             // 
+            Landsliding.Controls.Add(this.label48);
+            Landsliding.Controls.Add(this.root_coh_depth_decay_box);
             Landsliding.Controls.Add(this.label36);
             Landsliding.Controls.Add(this.root_coh_box);
             Landsliding.Controls.Add(this.label22);
@@ -1944,7 +1952,6 @@ namespace LORICA4
             Landsliding.Controls.Add(this.text_ls_rel_rain_intens);
             Landsliding.Controls.Add(this.text_ls_abs_rain_intens);
             Landsliding.Controls.Add(this.label18);
-            Landsliding.Controls.Add(this.pictureBox4);
             Landsliding.Controls.Add(this.Landslide_checkbox);
             Landsliding.Location = new System.Drawing.Point(4, 22);
             Landsliding.Name = "Landsliding";
@@ -1958,9 +1965,9 @@ namespace LORICA4
             this.label36.AutoSize = true;
             this.label36.Location = new System.Drawing.Point(488, 83);
             this.label36.Name = "label36";
-            this.label36.Size = new System.Drawing.Size(110, 13);
+            this.label36.Size = new System.Drawing.Size(154, 13);
             this.label36.TabIndex = 37;
-            this.label36.Text = "Root cohesion (K/Pa)";
+            this.label36.Text = "Root cohesion at surface (kPa)";
             // 
             // root_coh_box
             // 
@@ -2115,15 +2122,6 @@ namespace LORICA4
             this.label18.Size = new System.Drawing.Size(117, 13);
             this.label18.TabIndex = 16;
             this.label18.Text = "Critical rainfall threshold";
-            // 
-            // pictureBox4
-            // 
-            this.pictureBox4.Image = ((System.Drawing.Image)(resources.GetObject("pictureBox4.Image")));
-            this.pictureBox4.Location = new System.Drawing.Point(539, 107);
-            this.pictureBox4.Name = "pictureBox4";
-            this.pictureBox4.Size = new System.Drawing.Size(180, 137);
-            this.pictureBox4.TabIndex = 14;
-            this.pictureBox4.TabStop = false;
             // 
             // Landslide_checkbox
             // 
@@ -5934,6 +5932,23 @@ namespace LORICA4
             this.coarsemap_checkbox.Text = "Activate this process";
             this.coarsemap_checkbox.UseVisualStyleBackColor = true;
             // 
+            // root_coh_depth_decay_box
+            // 
+            this.root_coh_depth_decay_box.Location = new System.Drawing.Point(429, 112);
+            this.root_coh_depth_decay_box.Name = "root_coh_depth_decay_box";
+            this.root_coh_depth_decay_box.Size = new System.Drawing.Size(53, 20);
+            this.root_coh_depth_decay_box.TabIndex = 38;
+            this.root_coh_depth_decay_box.Text = "1";
+            // 
+            // label48
+            // 
+            this.label48.AutoSize = true;
+            this.label48.Location = new System.Drawing.Point(488, 115);
+            this.label48.Name = "label48";
+            this.label48.Size = new System.Drawing.Size(155, 13);
+            this.label48.TabIndex = 39;
+            this.label48.Text = "Root cohesion depth decay (m)";
+            // 
             // Mother_form
             // 
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
@@ -5956,7 +5971,6 @@ namespace LORICA4
             Landsliding.PerformLayout();
             this.groupBox18.ResumeLayout(false);
             this.groupBox18.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.pictureBox4)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.InfoStatusPanel)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.TimeStatusPanel)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.ScenarioStatusPanel)).EndInit();
@@ -6126,7 +6140,6 @@ namespace LORICA4
 
                 if (check_space_landuse.Checked) //AleG_neww
                 {
-                    root_cohesion_kPa_new = new double[nr, nc]; 
                     K_fac = new double[nr, nc];
                     bio_protection = new double[nr, nc];
                 }
@@ -6185,12 +6198,14 @@ namespace LORICA4
                     stslope_radians = new double[nr, nc];
                     crrain_m_d = new double[nr, nc];
                     contributing_cells = new double[nr, nc];
-                    transmissiv_m2_d = new double[nr, nc];
-                    Cohesion_factor = new double[nr, nc];
-                    root_cohesion_kPa_new = new double[nr, nc];
-                    sat_bd_kg_m3 = new double[nr, nc];
-                    peak_friction_angle_radians = new double[nr, nc];
-                    resid_friction_angle_radians = new double[nr, nc];
+                    Ksat_m_d = new double[nr, nc, max_soil_layers]; 
+                    Cohesion_factor = new double[nr, nc, max_soil_layers];
+                    root_cohesion_kPa = new double[nr, nc, max_soil_layers];
+                    surface_root_cohesion_kPa = new double[nr, nc];
+                    soil_cohesion_kPa = new double[nr, nc, max_soil_layers];
+                    sat_bd_kg_m3 = new double[nr, nc,max_soil_layers];
+                    peak_friction_angle_radians = new double[nr, nc, max_soil_layers];
+                    //resid_friction_angle_radians = new double[nr, nc, max_soil_layers];  //currently unused
                     ero_slid_m = new double[nr, nc];
                     remaining_vertical_size_m = new double[nr, nc];
                     sed_slid_m = new double[nr, nc];

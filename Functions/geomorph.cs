@@ -493,7 +493,9 @@ namespace LORICA4
             domain_OOM_export_kg = 0;
             domain_YOM_export_kg = 0;
 
-            Decimal mass_before = total_catchment_mass_decimal(), mass_after, mass_export = 0;
+#if DEBUG
+            double mass_before = total_catchment_mass_double(), mass_after, mass_export = 0;
+#endif
             //Debug.WriteLine("WE1");
             int size, dir;
             double water_out, flow_between_cells_m3_per_m, total_dep = 0;
@@ -615,7 +617,7 @@ namespace LORICA4
                     { // no outflow of water. 
                       // -> Cell located in depression. Deposit all sediments
                       // -> Cell at border of landscape, outflow of all sediments
-                      // double mass_temp = total_catchment_mass_decimal();
+                      // double mass_temp = total_catchment_mass_double();
                         bool bool_outflow = false;
                         for (i = (-1); i <= 1; i++)
                         {
@@ -636,12 +638,14 @@ namespace LORICA4
                         }
                         if (bool_outflow) // if there is outflow, export of sediments. 
                         {
+#if DEBUG
                             for (size = 0; size < n_texture_classes; size++)
                             {
-                                mass_export += Convert.ToDecimal(sediment_in_transport_kg[row, col, size]);
+                                mass_export += (sediment_in_transport_kg[row, col, size]);
                             }
-                            mass_export += Convert.ToDecimal(old_SOM_in_transport_kg[row, col]);  //all in kg
-                            mass_export += Convert.ToDecimal(young_SOM_in_transport_kg[row, col]);  //all in kg
+                            mass_export += (old_SOM_in_transport_kg[row, col]);  //all in kg
+                            mass_export += (young_SOM_in_transport_kg[row, col]);  //all in kg
+#endif
                         }
                         else // if there is no outflow, deposition of sediments in cell. No delta formation (yet) develop MvdM
                         {
@@ -669,11 +673,13 @@ namespace LORICA4
                         }
                     }
                 }
-                mass_after = total_catchment_mass_decimal();
-                if (mass_before - (mass_after + mass_export) > Convert.ToDecimal(0.001))
+#if DEBUG
+                mass_after = total_catchment_mass_double();
+                if (mass_before - (mass_after + mass_export) > (0.001))
                 {
                     Debug.WriteLine("err_we4");
                 }
+#endif
                 // all cells have now been considered in order of (original) altitude. We must still recalculate their thicknesses and recalculate altitude. While doing that, we should count how much erosion and deposition there has been. 
                 double old_total_elevation = total_catchment_elevation();
                 volume_eroded_m = 0; sediment_exported_m = 0; volume_deposited_m = 0;
@@ -1509,17 +1515,20 @@ namespace LORICA4
             rain_intensity_m_d = Convert.ToDouble(text_ls_rel_rain_intens.Text) * rain_value_m;
 
 
-            for (row = 0; row < nr; row++)
+            for (int row = 0; row < nr; row++)
             {
-                for (col = 0; col < nc; col++)
+                for (int col = 0; col < nc; col++)
                 {
                     //currently spatially uniform
-                    transmissiv_m2_d[row, col] = nodata_value;
-                    Cohesion_factor[row, col] = nodata_value;
-                    sat_bd_kg_m3[row, col] = nodata_value;
-                    peak_friction_angle_radians[row, col] = nodata_value;
-                    resid_friction_angle_radians[row, col] = nodata_value;
-                } //for
+                    for (int lay = 0; lay < max_soil_layers; lay++)
+                    {
+                        Ksat_m_d[row, col, lay] = nodata_value;
+                        sat_bd_kg_m3[row, col, lay] = nodata_value;
+                        Cohesion_factor[row, col, lay] = nodata_value;
+                        peak_friction_angle_radians[row, col, lay] = nodata_value;
+                        //resid_friction_angle_radians[row, col, lay] = nodata_value;
+                    } //for
+                }
             } //for
               //for (int ls = 0; ls < 100000; ls++) //AleG
               //{
@@ -1531,14 +1540,13 @@ namespace LORICA4
         void calc_friction_angles()
         {
             // soil friction angle is in units of degrees, from : https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2021GL095311
-            //but we must move into radians for the other calculations
-            //for ease, we currently take only topsoil into account
-            //note that the pdf parameters are hard-coded here and not accessible from the interface
+            // but we must move into radians for the other calculations
+            // note that the pdf parameters are hard-coded here and not accessible from the interface
             double specific_surface_area_m2_g;
             double min_frict_angle, max_frict_angle, reference_SSA_m2_g, parameter_n;
             double n_exponent = 0;
             double fcoarse, fsand, fsilt, fclay, ffineclay;
-            double peak_friction_angle_degrees = 0; 
+            double peak_friction_angle_degrees = 0;
             //double resid_friction_angle_degrees = 0;
 
             for (int row = 0; row < nr; row++)
@@ -1546,48 +1554,60 @@ namespace LORICA4
                 for (int col = 0; col < nc; col++)
                 {
                     if (dtm[row, col] != nodata_value)
-                    {//note that specific surface areas from the interface are in m2/kg, we need m2/g:
-                        double layermass = total_layer_mass_kg(row, col, 0);
-                        if (layermass > 0)
+                    {
+                        for (int lay = 0; lay < max_soil_layers; lay++)
                         {
-                            fcoarse = texture_kg[row, col, 0, 0] / layermass;
-                            fsand = texture_kg[row, col, 0, 1] / layermass;
-                            fsilt = texture_kg[row, col, 0, 2] / layermass;
-                            fclay = texture_kg[row, col, 0, 3] / layermass;
-                            ffineclay = texture_kg[row, col, 0, 4] / layermass;
-                            specific_surface_area_m2_g = (fcoarse * specific_area[0] + fsand * specific_area[1] + fsilt * specific_area[2] + fclay * specific_area[3] + ffineclay * specific_area[4]) * 0.001;
-                            //for peak:
-                            min_frict_angle = 8; max_frict_angle = 32; reference_SSA_m2_g = 25; parameter_n = 2.7; n_exponent = -(1 / parameter_n) - 1;
-                            peak_friction_angle_degrees = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
-                            peak_friction_angle_radians[row, col] = peak_friction_angle_degrees / 180 * Math.PI;
-                            //for residual:
-                            //min_frict_angle = 3.7; max_frict_angle = 30; reference_SSA_m2_g = 25; parameter_n = 3.0; n_exponent = -(1 / parameter_n) - 1;
-                            //resid_friction_angle = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
-                            //resid_friction_angle_radians[row, col] = resid_friction_angle / 180 * Math.PI;
-                        }
-                        else
-                        {
-                            peak_friction_angle_radians[row, col] = nodata_value;
-                            //resid_friction_angle_radians[row, col] = nodata_value;
+                            //note that specific surface areas from the interface are in m2/kg, we need m2/g:
+                            double layermass = total_layer_mass_kg(row, col, lay);
+                            if (layermass > 0)
+                            {
+                                fcoarse = texture_kg[row, col, lay, 0] / layermass;
+                                fsand = texture_kg[row, col, lay, 1] / layermass;
+                                fsilt = texture_kg[row, col, lay, 2] / layermass;
+                                fclay = texture_kg[row, col, lay, 3] / layermass;
+                                ffineclay = texture_kg[row, col, lay, 4] / layermass;
+                                specific_surface_area_m2_g = (fcoarse * specific_area[0] + fsand * specific_area[1] + fsilt * specific_area[2] + fclay * specific_area[3] + ffineclay * specific_area[4]) * 0.001;
+                                //for peak:
+                                min_frict_angle = 8; max_frict_angle = 32; reference_SSA_m2_g = 25; parameter_n = 2.7; n_exponent = -(1 / parameter_n) - 1;
+                                peak_friction_angle_degrees = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
+                                peak_friction_angle_radians[row, col, lay] = peak_friction_angle_degrees / 180 * Math.PI;
+                                //for residual:
+                                //min_frict_angle = 3.7; max_frict_angle = 30; reference_SSA_m2_g = 25; parameter_n = 3.0; n_exponent = -(1 / parameter_n) - 1;
+                                //resid_friction_angle = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
+                                //resid_friction_angle_radians[row, col, lay] = resid_friction_angle / 180 * Math.PI;
+                            }
+                            else
+                            {
+                                peak_friction_angle_radians[row, col, lay] = nodata_value;
+                                //resid_friction_angle_radians[row, col, lay] = nodata_value;
+                            }
                         }
                     }
                     else
                     {
-                        peak_friction_angle_radians[row, col] = nodata_value;
-                        //resid_friction_angle_radians[row, col] = nodata_value;
+                        for (int lay = 0; lay < max_soil_layers; lay++)
+                        {
+                            peak_friction_angle_radians[row, col, lay] = nodata_value;
+                            //resid_friction_angle_radians[row, col, lay] = nodata_value;
+                        }
                     }
                 }
             }
-
         }
 
-        void calc_soil_cohesion_factor()
+        void calc_cohesion_factor()
         {
-            //dimensionless soil cohesion equals root cohesion plus soil cohesion (both in kPa) , divided by soil thickness, sat soil bulk density and gravitational constant
-            //for ease, we take only topsoil cohesion into account
-            const double g_constant = 9.807;
+            // per-layer DIMENSIONAL cohesion components (kPa), not yet divided by
+            // depth/density/g — that happens later in Qcr (or a shared helper),
+            // once the cumulative perpendicular thickness and mean saturated
+            // density down to a candidate plane are known.
 
-            //if (check_space_landuse.Checked == false ) { root_cohesion_kPa_new[row, col] = 1; } //AleG
+            // root cohesion decay with depth: Dunne (1991) / Benda & Dunne (1997)
+            // style exponential decline from a surface value. root_cohesion_surface_kPa
+            // is the existing external input (per cell, e.g. by land cover);
+            // root_decay_depth_m is a shape parameter, hard-coded here for now like
+            // the friction-angle pdf parameters, pending calibration.
+            double root_decay_depth_m = Convert.ToDouble(root_coh_depth_decay_box.Text); 
 
             for (int row = 0; row < nr; row++)
             {
@@ -1595,25 +1615,43 @@ namespace LORICA4
                 {
                     if (dtm[row, col] != nodata_value)
                     {
-                        double denom = texture_kg[row, col, 0, 0] + texture_kg[row, col, 0, 1] + texture_kg[row, col, 0, 2] + texture_kg[row, col, 0, 3] + texture_kg[row, col, 0, 4];
-                        if (denom <= 0.0 || soildepth_m[row, col] <= 0.0 || sat_bd_kg_m3[row, col] <= 0.0)
+                        double currentdepth_m = 0.0;
+
+                        for (int lay = 0; lay < max_soil_layers; lay++)
                         {
-                            Cohesion_factor[row, col] = nodata_value;
-                            continue;
+                            double lay_thick = layerthickness_m[row, col, lay];
+                            currentdepth_m += lay_thick;
+                            double denom = texture_kg[row, col, lay, 0] + texture_kg[row, col, lay, 1] + texture_kg[row, col, lay, 2] + texture_kg[row, col, lay, 3] + texture_kg[row, col, lay, 4];
+
+                            if (lay_thick <= 0.0 || denom <= 0.0)
+                            {
+                                soil_cohesion_kPa[row, col, lay] = nodata_value;
+                                root_cohesion_kPa[row, col, lay] = nodata_value;
+                                continue;
+                            }
+
+                            double clay_perc = 100 * (texture_kg[row, col, lay, 3] + texture_kg[row, col, lay, 4]) / denom;
+                            soil_cohesion_kPa[row, col, lay] = 1.33 + 0.33 * clay_perc; // Khaboushan et al 2018, Soil Tillage Research (R2 0.75 - P < 0.01)
+
+                            // evaluate at the layer's midpoint depth
+                            root_cohesion_kPa[row, col, lay] = surface_root_cohesion_kPa[row, col] * Math.Exp(-currentdepth_m / root_decay_depth_m); ;
+
+                            
                         }
-                        double clay_perc = 100 * (texture_kg[row, col, 0, 3] + texture_kg[row, col, 0, 4]) / denom;
-                        double soil_cohesion_kPa = 1.33 + 0.33 * clay_perc; // Khaboushan et al 2018, Soil Tillage Research (R2 0.75 - P < 0.01)
-                        Cohesion_factor[row, col] = (root_cohesion_kPa_new[row, col] + soil_cohesion_kPa) / (soildepth_m[row, col] * (sat_bd_kg_m3[row, col] / 1000) * g_constant); //AleG
                     }
                     else
                     {
-                        Cohesion_factor[row, col] = nodata_value;
+                        for (int lay = 0; lay < max_soil_layers; lay++)
+                        {
+                            soil_cohesion_kPa[row, col, lay] = nodata_value;
+                            root_cohesion_kPa[row, col, lay] = nodata_value;
+                        }
                     }
                 }
             }
         }
 
-        void calc_transmissivity()
+        void calc_Ksats()
         {
             double Ks_m_d;
             for (int row = 0; row < nr; row++)
@@ -1625,67 +1663,87 @@ namespace LORICA4
                         double slope_rad = calc_slope_stdesc(row, col);
                         double cos_slope_rad = Math.Cos(slope_rad);
 
-                        double transmissivity_m2_d = 0.0;  // keep in m^2/day if Ks_wosten is m/day
                         double currentdepth_m = 0.0;
+                        bool broken = false;
 
-                        for (int layer = 0; layer < max_soil_layers; layer++)
+                        for (int lay = 0; lay < max_soil_layers; lay++)
                         {
+                            if (broken)
+                            {
+                                Ksat_m_d[row, col, lay] = nodata_value;
+                                continue;
+                            }
+
                             try
                             {
-                                double lay_thick = layerthickness_m[row, col, layer];
-                                if (lay_thick <= 0.0) continue; // skip empty layer
-
-                                
+                                double lay_thick = layerthickness_m[row, col, lay];
+                                if (lay_thick <= 0.0)
+                                {
+                                    Ksat_m_d[row, col, lay] = nodata_value; // skip empty layer
+                                    continue;
+                                }
 
                                 // Denominator for percentages (fine fraction only, as in your code)
-                                double fine_den = texture_kg[row, col, layer, 1] +
-                                                  texture_kg[row, col, layer, 2] +
-                                                  texture_kg[row, col, layer, 3] +
-                                                  texture_kg[row, col, layer, 4] +
-                                                  old_SOM_kg[row, col, layer] +
-                                                  young_SOM_kg[row, col, layer];
-                                if (fine_den <= 0.0) continue; // avoid divide-by-zero
+                                double fine_den = texture_kg[row, col, lay, 1] +
+                                                  texture_kg[row, col, lay, 2] +
+                                                  texture_kg[row, col, lay, 3] +
+                                                  texture_kg[row, col, lay, 4] +
+                                                  old_SOM_kg[row, col, lay] +
+                                                  young_SOM_kg[row, col, lay];
+                                if (fine_den <= 0.0)
+                                {
+                                    Ksat_m_d[row, col, lay] = nodata_value; // avoid divide-by-zero
+                                    continue;
+                                }
 
-                                double silt_perc = 100.0 * texture_kg[row, col, layer, 2] / fine_den;
-                                double clay_perc = 100.0 * (texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4]) / fine_den;
-                                double OM_perc = 100.0 * (old_SOM_kg[row, col, layer] + young_SOM_kg[row, col, layer]) / fine_den;
+                                double silt_perc = 100.0 * texture_kg[row, col, lay, 2] / fine_den;
+                                double clay_perc = 100.0 * (texture_kg[row, col, lay, 3] + texture_kg[row, col, lay, 4]) / fine_den;
+                                double OM_perc = 100.0 * (old_SOM_kg[row, col, lay] + young_SOM_kg[row, col, lay]) / fine_den;
 
                                 double BD_kg_m3 = bulk_density_calc_kg_m3(
-                                    texture_kg[row, col, layer, 0],
-                                    texture_kg[row, col, layer, 1],
-                                    texture_kg[row, col, layer, 2],
-                                    texture_kg[row, col, layer, 3],
-                                    texture_kg[row, col, layer, 4],
-                                    old_SOM_kg[row, col, layer],
-                                    young_SOM_kg[row, col, layer],
+                                    texture_kg[row, col, lay, 0],
+                                    texture_kg[row, col, lay, 1],
+                                    texture_kg[row, col, lay, 2],
+                                    texture_kg[row, col, lay, 3],
+                                    texture_kg[row, col, lay, 4],
+                                    old_SOM_kg[row, col, lay],
+                                    young_SOM_kg[row, col, lay],
                                     currentdepth_m, currentdepth_m + lay_thick);
 
                                 currentdepth_m += lay_thick;
 
-                                // Ks in m/day (do not divide by 24 if you want T in m^2/day)
-                                Ks_m_d = Ks_wosten(silt_perc, clay_perc, OM_perc, BD_kg_m3 / 1000.0, 1) ;
+                                // Ks in m/day
+                                Ks_m_d = Ks_wosten(silt_perc, clay_perc, OM_perc, BD_kg_m3 / 1000.0, 1);
 
-                                transmissivity_m2_d += Ks_m_d * (lay_thick * cos_slope_rad);
+                                if (double.IsInfinity(Ks_m_d) || double.IsNaN(Ks_m_d))
+                                {
+                                    Ksat_m_d[row, col, lay] = nodata_value;
+                                    broken = true;
+                                    Debug.WriteLine($"invalid Ks at {row} {col} layer {lay}");
+                                    continue;
+                                }
 
-                                if (double.IsInfinity(transmissivity_m2_d) || double.IsNaN(transmissivity_m2_d))
-                                    break;
+                                // store this layer's own Ksat, projected onto the slope-normal thickness;
+                                // cumulative transmissivity down to any plane is accumulated later, per-plane, in Qcr
+                                Ksat_m_d[row, col, lay] = Ks_m_d ;
                             }
                             catch
                             {
-                                Debug.WriteLine($"error in calculating transmissivity {row} {col}");
-                                break;
+                                Debug.WriteLine($"error in calculating transmissivity {row} {col} layer {lay}");
+                                Ksat_m_d[row, col, lay] = nodata_value;
+                                broken = true;
                             }
                         }
-                        transmissiv_m2_d[row, col] = transmissivity_m2_d;
                     }
                     else
                     {
-                        transmissiv_m2_d[row, col] = nodata_value;
+                        for (int lay = 0; lay < max_soil_layers; lay++)
+                        {
+                            Ksat_m_d[row, col, lay] = nodata_value;
+                        }
                     }
-
                 }
             }
-
         }
 
         void calc_saturated_density(double particle_density_kg_m3)
@@ -1693,34 +1751,99 @@ namespace LORICA4
             //saturated density (a double 2D array) will be calculated in two steps: 
             //first porosity, from soil bulk density and particle density
             //then filling the pores with water to calculate sat bulk density
-            //we'll do this for the entire soildepth
+            //we'll do this for each layer individually
             const double water_density_kg_m3 = 1000.0; //kg/m3
 
             for (int row = 0; row < nr; row++)
             {
                 for (int col = 0; col < nc; col++)
                 {
-                    if (dtm[row, col] == nodata_value) { sat_bd_kg_m3[row, col] = nodata_value; continue; }
-
-                    double localdepth_m = soildepth_m[row, col];
-                    if (localdepth_m <= 0.0) { sat_bd_kg_m3[row, col] = nodata_value; continue; }
-                    double localmass_kg = 0;
-                    for (int layer = 0; layer < max_soil_layers; layer++)
+                    for (int lay = 0; lay < max_soil_layers; lay++)
                     {
-                        localmass_kg += texture_kg[row, col, layer, 0] + texture_kg[row, col, layer, 1] + texture_kg[row, col, layer, 2] + texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4] + young_SOM_kg[row, col, layer] + old_SOM_kg[row, col, layer];
+                        if (dtm[row, col] == nodata_value) { sat_bd_kg_m3[row, col, lay] = nodata_value; continue; }
+
+                        double locallayerthickness_m = layerthickness_m[row, col, lay];
+                        if (locallayerthickness_m <= 0.0) { sat_bd_kg_m3[row, col, lay] = nodata_value; continue; }
+
+                        double localmass_kg = 0;
+                        localmass_kg += texture_kg[row, col, lay, 0] + texture_kg[row, col, lay, 1] + texture_kg[row, col, lay, 2] + texture_kg[row, col, lay, 3] + texture_kg[row, col, lay, 4] + young_SOM_kg[row, col, lay] + old_SOM_kg[row, col, lay];
                         if (localmass_kg < 0)
                         {
                             Debug.WriteLine("err_negative_soil_mass");
                         }
+                        double layer_dry_bd_kg_m3 = localmass_kg / (dx * dx * locallayerthickness_m);
+                        double porosity_fraction = 1 - (layer_dry_bd_kg_m3 / particle_density_kg_m3);
+                        porosity_fraction = Math.Max(0.0, Math.Min(1.0, porosity_fraction)); // clamp
+                                                                                             //we know that with saturated bulk density, all this porosity is filled with water at 1000 kg m3, so:
+                        sat_bd_kg_m3[row, col, lay] = porosity_fraction * water_density_kg_m3 + layer_dry_bd_kg_m3;
+                        /*if(Double.IsNaN(sat_bd_kg_m3[row, col, lay])){
+                            Debug.WriteLine(" Saturated BD is NaN at " + row + " " + col);            
+                        }*/
                     }
-                    double profile_dry_bd_kg_m3 = localmass_kg / (dx * dx * localdepth_m);
-                    double porosity_fraction = 1 - (profile_dry_bd_kg_m3 / particle_density_kg_m3);
-                    porosity_fraction = Math.Max(0.0, Math.Min(1.0, porosity_fraction)); // clamp
-                    //we know that with saturated bulk density, all this prosity is filled with water at 1000 kg m3, so:
-                    sat_bd_kg_m3[row, col] = porosity_fraction * water_density_kg_m3 + profile_dry_bd_kg_m3;
-                    /*if(Double.IsNaN(sat_bd_kg_m3[row, col])){
-                        Debug.WriteLine(" Saturated BD is NaN at " + row + " " + col);            
-                    }*/
+                }
+            }
+        }
+
+        void calc_cohesion_factor_cumulative()
+        {
+            // Cohesion_factor[row, col, j]: dimensionless C_j for a candidate failure plane at the
+            // BASE of layer j (soil column = layers 0..j):
+            //   C_j = (Cr + Cs)_layer j / (h_j * rho_sat_mean_j * g)
+            // h_j          = cos(theta) * sum of vertical layer thicknesses 0..j (perpendicular thickness)
+            // rho_sat_mean = thickness-weighted mean of sat_bd over layers 0..j
+            // Cr and Cs (and phi, in Qcr) are taken from layer j itself, not averaged over the column.
+            // Must run after calc_saturated_density and calc_cohesion_factor.
+            const double g_constant = 9.807;
+
+            for (int row = 0; row < nr; row++)
+            {
+                for (int col = 0; col < nc; col++)
+                {
+                    if (dtm[row, col] == nodata_value)
+                    {
+                        for (int lay = 0; lay < max_soil_layers; lay++)
+                            Cohesion_factor[row, col, lay] = nodata_value;
+                        continue;
+                    }
+
+                    double cos_slope_rad = Math.Cos(calc_slope_stdesc(row, col));
+                    double cum_thick_vertical_m = 0.0;
+                    double cum_mass_per_area_kg_m2 = 0.0; // sum of rho_sat_i * h_i
+                    bool broken = false;
+
+                    for (int lay = 0; lay < max_soil_layers; lay++)
+                    {
+                        double lay_thick = layerthickness_m[row, col, lay];
+
+                        // empty layer: not a candidate plane, but does not invalidate deeper layers
+                        if (lay_thick <= 0.0)
+                        {
+                            Cohesion_factor[row, col, lay] = nodata_value;
+                            continue;
+                        }
+
+                        double rho_sat = sat_bd_kg_m3[row, col, lay];
+
+                        // invalid data in a real layer: the cumulative column is undefined from here down
+                        if (broken || rho_sat <= 0.0 || rho_sat == nodata_value
+                            || soil_cohesion_kPa[row, col, lay] == nodata_value
+                            || root_cohesion_kPa[row, col, lay] == nodata_value)
+                        {
+                            broken = true;
+                            Cohesion_factor[row, col, lay] = nodata_value;
+                            continue;
+                        }
+
+                        cum_thick_vertical_m += lay_thick;
+                        cum_mass_per_area_kg_m2 += rho_sat * lay_thick;
+
+                        double h_perp_m = cos_slope_rad * cum_thick_vertical_m;
+                        double rho_sat_mean_kg_m3 = cum_mass_per_area_kg_m2 / cum_thick_vertical_m;
+                        double numerator_kPa = soil_cohesion_kPa[row, col, lay] + root_cohesion_kPa[row, col, lay];
+
+                        // kPa / (m * t/m3 * m/s2) -> dimensionless
+                        Cohesion_factor[row, col, lay] = numerator_kPa / (h_perp_m * (rho_sat_mean_kg_m3 / 1000.0) * g_constant);
+                    }
                 }
             }
         }
@@ -2274,9 +2397,10 @@ namespace LORICA4
             double particle_density_kg_m3 = 2700;
             //first update all matrix values that we get from LORICA's state variables, using PTFs from literature
             calc_friction_angles();
-            calc_transmissivity();
+            calc_Ksats();
             calc_saturated_density(particle_density_kg_m3);
-            calc_soil_cohesion_factor();
+            calc_cohesion_factor();
+            calc_cohesion_factor_cumulative();
 
             double prel_ccrain_m_d;
             nb_ok = 0; nb_check = 0; all_grids = 0;
@@ -2288,6 +2412,8 @@ namespace LORICA4
                     contributing_cells[row, col] = 1;    // contributing area multiple flow matrix = 1
                     stslope_radians[row, col] = 0;
                     crrain_m_d[row, col] = nodata_value;
+                    failure_layer[row, col] = -1;             
+                    failure_depth_m[row, col] = nodata_value; 
                 }
             }
             int runner;
@@ -2406,34 +2532,48 @@ namespace LORICA4
                                         if ((i * 3 + 5 + j) == direction)
                                         { // steepest descent
                                             stslope_radians[row, col] = Math.Atan(dh / d_x);
-                                            // Calculation of CRITICAL RAINFALL value = relative landslide hazard, along steepest descent local slope
-                                            // we must assume a depth of landsliding to calculate all the soil properties over.
-                                            // We now assume that the entire soildepth determines these properties.
-                                            //ArT attention for formula:
-                                            prel_ccrain_m_d = (transmissiv_m2_d[row, col] * (Math.Sin(stslope_radians[row, col]))
-                                                * (dx / (contributing_cells[row, col] * dx * dx)) 
-                                                * (sat_bd_kg_m3[row, col] / 1000)   // saturated soil bd divided by water bulk density 
-                                                * (1 - ((Math.Sin(stslope_radians[row, col]) - Cohesion_factor[row, col]) / ((Math.Tan(peak_friction_angle_radians[row, col]) * Math.Cos(stslope_radians[row, col])))))); 
-                                            /*if (beta < 0)
+                                            double sinb = Math.Sin(stslope_radians[row, col]);
+                                            double cosb = Math.Cos(stslope_radians[row, col]);
+                                            double tanb = Math.Tan(stslope_radians[row, col]);
+
+                                            double cum_KH = 0;      // sum of Ks * vertical thickness, layers 0..lay
+                                            double cum_thick = 0;   // vertical thickness, layers 0..lay
+                                            double cum_mass = 0;    // sum of rho_sat * thickness, layers 0..lay
+                                            double best = 0; bool found = false; int best_lay = -1; double best_depth = nodata_value;
+
+                                            for (int lay = 0; lay < max_soil_layers; lay++)
                                             {
-                                                Debug.WriteLine("problem");
-                                            }*/
-                                            //if (((sat_bd_kg_m3[row, col] * Math.Sin(stslope_radians[row, col])) + ((1 - sat_bd_kg_m3[row, col]) * Math.Cos(stslope_radians[row, col]) * Math.Tan(peak_friction_angle_radians[row, col]))) <= ((sat_bd_kg_m3[row, col]) * (Cohesion_factor[row, col])))
-                                            if (Math.Tan(stslope_radians[row, col]) <= (Cohesion_factor[row, col] / Math.Cos(stslope_radians[row, col]) + (1 - (1000 / sat_bd_kg_m3[row, col])) * Math.Tan(peak_friction_angle_radians[row, col])))
-                                            {
-                                                prel_ccrain_m_d = nodata_value; // unconditionally stable
+                                                double th = layerthickness_m[row, col, lay];
+                                                if (th <= 0.0) continue;
+                                                if (Ksat_m_d[row, col, lay] == nodata_value || sat_bd_kg_m3[row, col, lay] == nodata_value) break; // column undefined from here down
+
+                                                cum_KH += Ksat_m_d[row, col, lay] * th;
+                                                cum_thick += th;
+                                                cum_mass += sat_bd_kg_m3[row, col, lay] * th;
+
+                                                double C_j = Cohesion_factor[row, col, lay];
+                                                double phi_j = peak_friction_angle_radians[row, col, lay];
+                                                if (C_j == nodata_value || phi_j == nodata_value) continue;
+
+                                                double rho_mean = cum_mass / cum_thick;
+                                                double T_j = cum_KH * cosb;   // m2/d; cos(slope) is applied here, as intended
+
+                                                // same formula as before, with the layer-group values for plane 'lay'
+                                                double q = T_j * sinb
+                                                    * (dx / (contributing_cells[row, col] * dx * dx))
+                                                    * (rho_mean / 1000)
+                                                    * (1 - ((sinb - C_j) / (Math.Tan(phi_j) * cosb)));
+
+                                                // same caps as before, per plane
+                                                if (tanb <= C_j / cosb + (1 - (1000 / rho_mean)) * Math.Tan(phi_j)) continue; // stable even when fully saturated: no Qcr for this plane
+                                                if (tanb > Math.Tan(phi_j) + C_j / cosb) q = 0;                              // unstable even when dry
+
+                                                if (!found || q < best) { best = q; found = true; best_lay = lay; best_depth = cum_thick; }
                                             }
-                                            if (Math.Tan(stslope_radians[row, col]) > (Math.Tan(peak_friction_angle_radians[row, col]) + (Cohesion_factor[row, col] / Math.Cos(stslope_radians[row, col]))))
-                                            {
-                                                prel_ccrain_m_d = 0;  //unconditionally unstable
-                                            }
-                                            //places that are both always unstable and always stable (should not be the case):
-                                            if (Math.Tan(peak_friction_angle_radians[row, col]) < (1 - (1000 / sat_bd_kg_m3[row, col])) * Math.Tan(peak_friction_angle_radians[row, col]))
-                                            {
-                                                prel_ccrain_m_d = 11;  //both at the same time!
-                                            }
-                                            crrain_m_d[row, col] = (prel_ccrain_m_d);
-                                            //Debug.WriteLine( "critical rain for " + row + " " + col + " " + crrain[row,col] + " T_fac " + T_fac[row, col] + " stslope_sin " + Math.Sin(stslope[row, col]) + " upstream " + camf[row,col] + "\n bulkd " + bulkd[row, col] + " C_fac " + C_fac[row, col] + " intfr " + Math.Tan(intfr[row, col]) + " stslope_cos " + Math.Cos(stslope[row, col]) );
+
+                                            crrain_m_d[row, col] = found ? best : nodata_value;   // nodata = stable at every depth-plane
+                                            failure_layer[row, col] = best_lay;
+                                            failure_depth_m[row, col] = best_depth;
                                         }
                                     }
                                 }//end if
@@ -2446,10 +2586,11 @@ namespace LORICA4
             if (t %5 == 0 && t > 0) //AleG 
             {
                 out_double(workdir + "\\" + run_number + "_" + t + "_critrain_m_d.asc", crrain_m_d);
-                out_double(workdir + "\\" + run_number + "_" + t + "_peakfrictangle_radians.asc", peak_friction_angle_radians);
-                out_double(workdir + "\\" + run_number + "_" + t + "_cohesion_factor.asc", Cohesion_factor);
-                out_double(workdir + "\\" + run_number + "_" + t + "_residfrictangle_radians.asc", resid_friction_angle_radians);
-                out_double(workdir + "\\" + run_number + "_" + t + "_transmissivity_m2_d.asc", transmissiv_m2_d);
+                out_double(workdir + "\\" + run_number + "_" + t + "_failure_depth_m.asc", failure_depth_m);
+                //out_double(workdir + "\\" + run_number + "_" + t + "_peakfrictangle_radians.asc", peak_friction_angle_radians);
+                //out_double(workdir + "\\" + run_number + "_" + t + "_cohesion_factor.asc", Cohesion_factor);
+                //out_double(workdir + "\\" + run_number + "_" + t + "_residfrictangle_radians.asc", resid_friction_angle_radians);
+                //out_double(workdir + "\\" + run_number + "_" + t + "_transmissivity_m2_d.asc", transmissiv_m2_d);
             }
         }
 
@@ -2524,7 +2665,7 @@ namespace LORICA4
 
             double initiation_volume_m3 = 0, continuation_volume_m3 = 0, deposition_volume_m3 = 0;
             double average_rainfall_intensity_m_d = 0, sum_rainfall_intensity_m_d = 0;
-            decimal initiation_mass_kg = 0, continuation_mass_kg = 0, deposition_mass_kg = 0;
+            double initiation_mass_kg = 0, continuation_mass_kg = 0, deposition_mass_kg = 0;
 
             int ls_mixingmode = 0;
             if (ls_mix_radio_3.Checked) { ls_mixingmode = 3; }
@@ -2617,8 +2758,8 @@ namespace LORICA4
                     {
                         //initiation and continuation:
                         //erode, route downhill, and administer:
-                        //per https://doi.org/10.1016/j.geomorph.2006.06.039 and previous pubs:
-                        double desired_erosion_m = (sat_bd_kg_m3[row, col] / 1000) * Math.Cos(Math.Atan(steepestslope_tan)) * (steepestslope_tan - minimum_slope_for_movement_tan) / Cohesion_factor[row, col];
+                        //landslide depth follows from the depth of the failure plane in the soil with the lowest value for critical rainfall
+                        double desired_erosion_m = failure_depth_m[row, col];
                         double actual_erosion_m = Math.Min(desired_erosion_m, soildepth_m[row, col]);
                         //actual_erosion_m must be a zer or  a positive number. We are either eroding the entire soil, or however much we wanted to erode
                         //record this erosion in ero_slid_m, but don't change the dtm until we have considered all cells:
@@ -2630,15 +2771,15 @@ namespace LORICA4
                             {
                                 initiation_volume_m3 += actual_erosion_m * dx * dx;
                                 //now actually erode soil layers:
-                                if (ls_mixingmode == 1) { initiation_mass_kg += Convert.ToDecimal(store_slid_mass_mix1(actual_erosion_m, row, col)); }
-                                if (ls_mixingmode == 2) { initiation_mass_kg += Convert.ToDecimal(store_slid_mass_mix2(actual_erosion_m, row, col)); }
+                                if (ls_mixingmode == 1) { initiation_mass_kg += (store_slid_mass_mix1(actual_erosion_m, row, col)); }
+                                if (ls_mixingmode == 2) { initiation_mass_kg += (store_slid_mass_mix2(actual_erosion_m, row, col)); }
                             }
                             else
                             {
                                 continuation_volume_m3 += actual_erosion_m * dx * dx;
                                 //now actually erode soil layers:
-                                if (ls_mixingmode == 1) { continuation_mass_kg += Convert.ToDecimal(store_slid_mass_mix1(actual_erosion_m, row, col)); }
-                                if (ls_mixingmode == 2) { continuation_mass_kg += Convert.ToDecimal(store_slid_mass_mix2(actual_erosion_m, row, col)); }
+                                if (ls_mixingmode == 1) { continuation_mass_kg += (store_slid_mass_mix1(actual_erosion_m, row, col)); }
+                                if (ls_mixingmode == 2) { continuation_mass_kg += (store_slid_mass_mix2(actual_erosion_m, row, col)); }
                             }
                         }
                         else
@@ -2850,21 +2991,21 @@ namespace LORICA4
                         double deposited_landslide_fraction = maximum_allowed_deposition_m / available_landslide_material_m;
                         sed_slid_m[row, col] += maximum_allowed_deposition_m;
                         deposition_volume_m3 += maximum_allowed_deposition_m * dx * dx;
-                        decimal previous_dep_mass_kg = deposition_mass_kg;
+                        double previous_dep_mass_kg = deposition_mass_kg;
                         // here we go into the separate functions that guide deposition
                         if (ls_mixingmode == 1)
                         {
-                            deposition_mass_kg += Convert.ToDecimal(deposit_slid_mass_mm1(deposited_landslide_fraction, row, col));
+                            deposition_mass_kg += (deposit_slid_mass_mm1(deposited_landslide_fraction, row, col));
                         }
                         if (ls_mixingmode == 2)
                         {
-                            deposition_mass_kg += Convert.ToDecimal(deposit_slid_mass_mm2(deposited_landslide_fraction, row, col, maximum_allowed_deposition_m));
+                            deposition_mass_kg += (deposit_slid_mass_mm2(deposited_landslide_fraction, row, col, maximum_allowed_deposition_m));
                         }
                         try
                         {
                             if (maximum_allowed_deposition_m > 0)
                             {
-                                decimal dep_bd_kg_m3 = (deposition_mass_kg - previous_dep_mass_kg) / Convert.ToDecimal(maximum_allowed_deposition_m * dx * dx);
+                                double dep_bd_kg_m3 = (deposition_mass_kg - previous_dep_mass_kg) / (maximum_allowed_deposition_m * dx * dx);
                                 if (Convert.ToBoolean(Convert.ToDouble(dep_bd_kg_m3) < 1))
                                 {
                                     Debug.WriteLine("approximate bd of material just deposited: " + dep_bd_kg_m3 + " kg/m3 at " + row + " " + col + " cell dist " + remaining_runout_distance_cells);
@@ -3037,10 +3178,10 @@ namespace LORICA4
                 Debug.WriteLine(" material disappeared into thin air: " + string.Format("{0:0.0000}", ((initiation_mass_kg + continuation_mass_kg - deposition_mass_kg) / 1000000)) + " million kg ");
 
                 //Check overall bulk densities:
-                if (deposition_volume_m3 > 0) { Debug.WriteLine(" density of material from initiation: " + string.Format("{0:0.0}", ((initiation_mass_kg / Convert.ToDecimal(initiation_volume_m3)))) + " kg/m3 "); }
-                if (continuation_volume_m3 > 0) { Debug.WriteLine(" density of material from continuation: " + string.Format("{0:0.0}", ((continuation_mass_kg / Convert.ToDecimal(continuation_volume_m3)))) + " kg/m3 "); }
-                if (deposition_volume_m3 > 0) {Debug.WriteLine(" density of material from deposition: " + string.Format("{0:0.0}", ((deposition_mass_kg / Convert.ToDecimal(deposition_volume_m3)))) + " kg/m3 "); }
-                if (initiation_volume_m3 + continuation_volume_m3 - deposition_volume_m3 > 0) { Debug.WriteLine(" density of material lost into thin air: " + string.Format("{0:0.0}", (((initiation_mass_kg + continuation_mass_kg - deposition_mass_kg) / Convert.ToDecimal((initiation_volume_m3 + continuation_volume_m3 - deposition_volume_m3))))) + " kg/m3 ");   }
+                if (deposition_volume_m3 > 0) { Debug.WriteLine(" density of material from initiation: " + string.Format("{0:0.0}", ((initiation_mass_kg / (initiation_volume_m3)))) + " kg/m3 "); }
+                if (continuation_volume_m3 > 0) { Debug.WriteLine(" density of material from continuation: " + string.Format("{0:0.0}", ((continuation_mass_kg / (continuation_volume_m3)))) + " kg/m3 "); }
+                if (deposition_volume_m3 > 0) {Debug.WriteLine(" density of material from deposition: " + string.Format("{0:0.0}", ((deposition_mass_kg / (deposition_volume_m3)))) + " kg/m3 "); }
+                if (initiation_volume_m3 + continuation_volume_m3 - deposition_volume_m3 > 0) { Debug.WriteLine(" density of material lost into thin air: " + string.Format("{0:0.0}", (((initiation_mass_kg + continuation_mass_kg - deposition_mass_kg) / ((initiation_volume_m3 + continuation_volume_m3 - deposition_volume_m3))))) + " kg/m3 ");   }
                 */
 
                 average_rainfall_intensity_m_d = sum_rainfall_intensity_m_d / number_of_data_cells;
@@ -3066,12 +3207,12 @@ namespace LORICA4
             stslope_radians = new double[nr, nc];
             crrain_m_d = new double[nr, nc];
             contributing_cells = new double[nr, nc];
-            transmissiv_m2_d = new double[nr, nc];
-            Cohesion_factor = new double[nr, nc];
-            root_cohesion_kPa_new = new double[nr, nc];
-            sat_bd_kg_m3 = new double[nr, nc];
-            peak_friction_angle_radians = new double[nr, nc];
-            resid_friction_angle_radians = new double[nr, nc];
+            //transmissiv_m2_d = new double[nr, nc];
+            //soil_cohesion_kPa = new double[nr, nc];
+            root_cohesion_kPa = new double[nr, nc, max_soil_layers];
+            //sat_bd_kg_m3 = new double[nr, nc];
+            //peak_friction_angle_radians = new double[nr, nc];
+            //resid_friction_angle_radians = new double[nr, nc];
             calculate_critical_rain();
             write_landslide_rasters();
         }
@@ -3217,11 +3358,12 @@ namespace LORICA4
 
                 // Also write the key landslide inputs already computed at row–col scale
                 // (these are 2D rasters produced by your earlier steps)
-                out_double(prefix + "peakfrictangle_radians.asc", peak_friction_angle_radians);
-                out_double(prefix + "residfrictangle_radians.asc", resid_friction_angle_radians);
-                out_double(prefix + "cohesion_factor.asc", Cohesion_factor);
-                out_double(prefix + "transmissivity_m2_d.asc", transmissiv_m2_d);
-                out_double(prefix + "sat_bd_kg_m3.asc", sat_bd_kg_m3);
+                //out_double(prefix + "peakfrictangle_radians.asc", peak_friction_angle_radians);
+                //out_double(prefix + "residfrictangle_radians.asc", resid_friction_angle_radians);
+                //out_double(prefix + "cohesion_factor.asc", Cohesion_factor);
+                //out_double(prefix + "transmissivity_m2_d.asc", transmissiv_m2_d);
+                //out_double(prefix + "sat_bd_kg_m3.asc", sat_bd_kg_m3);
+                out_double(prefix + "critrain_m_d.asc", crrain_m_d);
                 out_double(prefix + "critrain_m_d.asc", crrain_m_d);
                 out_double(prefix + "stslope_radians.asc", stslope_radians);
 
@@ -3245,7 +3387,9 @@ namespace LORICA4
         {
             try
             {
-                Decimal mass_before = total_catchment_mass_decimal();
+#if DEBUG
+                double mass_before = total_catchment_mass_double();
+#endif
                 /*Task.Factory.StartNew(() =>
                 {
                     this.InfoStatusPanel.Text = "tillage calculation";
@@ -3459,11 +3603,13 @@ namespace LORICA4
 
                 Debug.WriteLine("\n--tillage overview--");
                 Debug.WriteLine(" tilled a total of " + total_sum_tillage * dx * dx / 1000 + " * 1000 m3");
-                Decimal mass_after = total_catchment_mass_decimal();
-                if (Math.Abs(mass_before - mass_after) > Convert.ToDecimal(0.1))
+#if DEBUG
+                double mass_after = total_catchment_mass_double();
+                if (Math.Abs(mass_before - mass_after) > (0.1))
                 {
                     Debug.WriteLine("err_ti3");
                 }
+#endif
 
             }
             catch
@@ -3630,10 +3776,12 @@ namespace LORICA4
                                                 double dsoil_source = total_soil_thickness(row, col);
                                                 double dsoil_sink = total_soil_thickness(row + i, col + j);
                                                 //displaysoil(row + i, col + j);
-                                                decimal oldmass = total_soil_mass_kg_decimal(row, col) + total_soil_mass_kg_decimal(row + i, col + j);
+#if DEBUG
+                                                double oldmass = total_soil_mass_kg_double(row, col) + total_soil_mass_kg_double(row + i, col + j);
 
-                                                decimal oldmass_source = total_soil_mass_kg_decimal(row, col);
-                                                decimal oldmass_sink = total_soil_mass_kg_decimal(row + i, col + j);
+                                                double oldmass_source = total_soil_mass_kg_double(row, col);
+                                                double oldmass_sink = total_soil_mass_kg_double(row + i, col + j);
+#endif
 
                                                 calc_creep_layers(row, col, i, j, tempcreep_kg);
 
@@ -3724,7 +3872,9 @@ namespace LORICA4
                                                     }
                                                 }
 
-                                                decimal newmass = total_soil_mass_kg_decimal(row, col) + total_soil_mass_kg_decimal(row + i, col + j);
+#if DEBUG
+                                                double newmass = total_soil_mass_kg_double(row, col) + total_soil_mass_kg_double(row + i, col + j);
+#endif
                                                 creep[row, col] += dz_source;
                                                 creep[row + i, col + j] += dz_sink;
 
@@ -3743,11 +3893,13 @@ namespace LORICA4
                                                 //Debug.WriteLine("Cr5, dtm = {0}", dtm[row, col]);
                                                 //displaysoil(row, col);
 
-                                                if (Math.Abs(oldmass - newmass) > Convert.ToDecimal(0.00001))
+#if DEBUG
+                                                if (Math.Abs(oldmass - newmass) > (0.00001))
                                                 {
                                                     Debug.WriteLine("err_cr7");
 
                                                 } //MM Qua hoogte lijkt het hieronder nog mis te gaan. De gewichtscheck hierboven gaat wel goed. 
+#endif
                                                   // Op DTM zijn de verschillen niet te zien, op creep[,] wel
                                                 if (Math.Abs(dz_source + dz_sink) > 0.01 & t > 1)
                                                 {
@@ -4055,7 +4207,9 @@ namespace LORICA4
 
         private void calculate_tree_fall()
         {
-            Decimal tf_mass_before = total_catchment_mass_decimal();
+#if DEBUG
+            double tf_mass_before = total_catchment_mass_double();
+#endif
             //if (CN_checkbox.Checked) { CN_before = total_CNs(); }
 
             try
@@ -4066,7 +4220,7 @@ namespace LORICA4
                 }, CancellationToken.None, TaskCreationOptions.None, guiThread);
                 bool fallen = false;
                 int i_tf = 0, j_tf = 0;
-                // double mass_before_tf = total_catchment_mass_decimal();
+                // double mass_before_tf = total_catchment_mass_double();
                 double exported_mass_tf = 0, old_soil_depth_m = 0, tree_fall_frac_sum, tf_frac_dx;
 
                 double[] tree_fall_mass, tree_fall_om;
@@ -4388,7 +4542,7 @@ namespace LORICA4
                         } // end dtm != nodata_value
                     } // end col
                 } // end row
-                  // double mass_after_tf = total_catchment_mass_decimal() + exported_mass_tf;
+                  // double mass_after_tf = total_catchment_mass_double() + exported_mass_tf;
                   //if (mass_before_tf != mass_after_tf) { MessageBox.Show("Tree fall mass not equal. difference = "+ (mass_before_tf - mass_after_tf)); }
                 if (fallen == true)
                 {
@@ -4409,7 +4563,9 @@ namespace LORICA4
                         {
                             remove_empty_layers(r_tf, c_tf);
                             remove_empty_layers(r_tf, c_tf);
-                            if (total_soil_mass_kg_decimal(r_tf, c_tf) <= 0) { Debugger.Break(); }
+#if DEBUG
+                            if (total_soil_mass_kg_double(r_tf, c_tf) <= 0) { Debugger.Break(); }
+#endif
                             update_all_layer_thicknesses(r_tf, c_tf);
                         }
                     }
@@ -4434,7 +4590,9 @@ namespace LORICA4
                     }
 
                 }
-                Decimal tf_mass_after = total_catchment_mass_decimal() + Convert.ToDecimal(exported_mass_tf);
+#if DEBUG
+                double tf_mass_after = total_catchment_mass_double() + (exported_mass_tf);
+#endif
                 //if (CN_checkbox.Checked) { CN_after = total_CNs(); if (((CN_before - CN_after) / (CN_after+1)) > 1E-6) { Debugger.Break(); } }
                 //if (Math.Abs(tf_mass_before - tf_mass_after)>0.001) { Debugger.Break(); }
             }
