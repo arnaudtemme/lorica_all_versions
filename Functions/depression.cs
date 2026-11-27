@@ -595,6 +595,7 @@ namespace LORICA4
 
         void update_depression(int number)   //updates depressions when the erosion/deposition process has reached them to include cells that have been eroded to below lakelevel
         {
+            bool ck_only_waterflow_checkbox = only_waterflow_checkbox.Checked;
             /*  a.	First estimate of required sediment is fillheight  dtm for all lake cells. Test whether dz_ero_m and dz_sed_m for these cells are zero (they should be).
                 b.	Starting from every lake cell, look for cells around it that are not part of the lake and had dtm above lakelevel.
                     	For such a cell, look around it for all lake-neighbours and determine the one that would yield the lowest fillheight. 
@@ -621,7 +622,7 @@ namespace LORICA4
                     {  //bnd
                         if (depression[urow, ucol] == depressionnumber)
                         {
-                            if (only_waterflow_checkbox.Checked == false)
+                            if (ck_only_waterflow_checkbox == false)
                             {
                                 if (!(dz_ero_m[urow, ucol] == 0 && dz_sed_m[urow, ucol] == 0))
                                 {
@@ -632,7 +633,7 @@ namespace LORICA4
                             }
                             // if they are member of the lake : add the diff between fillheight and dtm to the volume that must be filled, and add the sedintrans to what is available for filling
                             depressionsum_water_m += waterflow_m3[urow, ucol] / dx / dx;
-                            if (only_waterflow_checkbox.Checked == false)
+                            if (ck_only_waterflow_checkbox == false)
                             {
                                 for (size = 0; size < n_texture_classes; size++)
                                 {
@@ -673,7 +674,7 @@ namespace LORICA4
                                         if ((urow + alpha) >= 0 && (urow + alpha) < nr && (ucol + beta) >= 0 && (ucol + beta) < nc && !((alpha) == 0 && (beta) == 0) && dtm[urow + alpha, ucol + beta] != nodata_value)
                                         {
                                             if ((urow != urow + alpha) && (ucol != ucol + beta)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
-                                            if (only_waterflow_checkbox.Checked == false)
+                                            if (ck_only_waterflow_checkbox == false)
                                             {
                                                 if (depression[urow + alpha, ucol + beta] == depressionnumber && (dtm[urow, ucol] + dz_ero_m[urow, ucol] + dz_sed_m[urow, ucol]) < (dtmfill_A[urow + alpha, ucol + beta] + epsilon * d_x))
                                                 // if this cell has a lake neighbour and has a current altitude lower than the fillheight resulting from that neighbour, we store that fillheight until we find the lowest fillheight resulting from any lake-nbs of this cell
@@ -706,7 +707,7 @@ namespace LORICA4
                                     depression[urow, ucol] = depressionnumber;
                                     depressionsize[depressionnumber]++;
                                     dtmfill_A[urow, ucol] = lowest_dtm_fill;
-                                    if (only_waterflow_checkbox.Checked == false)
+                                    if (ck_only_waterflow_checkbox == false)
                                     {
                                         needed_to_fill_depression_m += dtmfill_A[urow, ucol] - (dtm[urow, ucol] + dz_ero_m[urow, ucol] + dz_sed_m[urow, ucol]);
                                         for (size = 0; size < n_texture_classes; size++)

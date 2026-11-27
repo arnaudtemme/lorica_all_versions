@@ -29,6 +29,8 @@ namespace LORICA4
         }
         void soil_physical_weathering()  // calculate physical weathering
         {
+            bool ck_Proglacial_checkbox = Proglacial_checkbox.Checked;
+            bool ck_timeseries_cell_waterflow_check = timeseries.timeseries_cell_waterflow_check.Checked;
             // Constants and small thresholds
             const double EPS = 1e-12;      // small number for numeric guards
             const double NEG_TOL = -1e-12; // tolerance for negative checks
@@ -88,7 +90,7 @@ namespace LORICA4
                     for (int col = 0; col < nc; col++)
                     {
                         // If proglacial mode is on, skip glacier cells
-                        if (Proglacial_checkbox.Checked && glacier_cell[row, col] != 0)
+                        if (ck_Proglacial_checkbox && glacier_cell[row, col] != 0)
                         {
                             continue;
                         }
@@ -223,7 +225,7 @@ namespace LORICA4
                 }
 
                 // timeseries
-                if (timeseries.timeseries_cell_waterflow_check.Checked)
+                if (ck_timeseries_cell_waterflow_check)
                 {
                     timeseries_matrix[t, timeseries_order[23]] = total_phys_weathered_mass_kg;
                 }
@@ -316,6 +318,10 @@ namespace LORICA4
 
         void soil_chemical_weathering()
         {
+            bool ck_Proglacial_checkbox = Proglacial_checkbox.Checked;
+            bool ck_daily_water = daily_water.Checked;
+            bool ck_total_chem_weath_checkbox = timeseries.total_chem_weath_checkbox.Checked;
+            bool ck_total_fine_formed_checkbox = timeseries.total_fine_formed_checkbox.Checked;
             int cells = nr * nc;
             int layer, tex_class;
             double depth, weathered_mass_kg, total_weath_mass, fraction_neoform;
@@ -327,7 +333,7 @@ namespace LORICA4
                 {
                     //Main assumption: soils affect each other only through their surface interactions and not e.g. through throughflow
                     depth = 0; total_weath_mass = 0;
-                    if (Proglacial_checkbox.Checked)
+                    if (ck_Proglacial_checkbox)
                     {
                         if (glacier_cell[row, col] != 1)
                         {
@@ -341,7 +347,7 @@ namespace LORICA4
 
                                         weathered_mass_kg = texture_kg[row, col, layer, tex_class] * chemical_weathering_constant / 10 * layer_fraction * Cfour * specific_area[tex_class] * dt;
 
-                                        if (daily_water.Checked) { weathered_mass_kg *= waterfactor[row, col]; }
+                                        if (ck_daily_water) { weathered_mass_kg *= waterfactor[row, col]; }
 
                                         //Debug.WriteLine(" weath mass for layer " + layer + " class " + tex_class + " is " + weathered_mass_kg + " " + Math.Exp(-Cthree * depth));
                                         // note that the chem_weath constant is in kg/m2 mineral surface / y (in contrast to the original value from Salvador Blanes (mol/m2 mineral/s)
@@ -410,7 +416,7 @@ namespace LORICA4
                                         Debug.WriteLine(" Warning: more than 100% of leached mass wants to become fine clay. This may indicate an error. Capping at 100%");
                                         fraction_neoform = 1;
                                     }
-                                    if (daily_water.Checked) { fraction_neoform *= waterfactor[row, col]; }
+                                    if (ck_daily_water) { fraction_neoform *= waterfactor[row, col]; }
                                     texture_kg[row, col, layer, 4] += total_weath_mass * fraction_neoform;
                                     total_fine_neoformed_mass_kg += total_weath_mass * fraction_neoform;
                                     total_weath_mass -= total_weath_mass * fraction_neoform;
@@ -431,7 +437,7 @@ namespace LORICA4
 
                                     weathered_mass_kg = texture_kg[row, col, layer, tex_class] * chemical_weathering_constant / 10 * layer_fraction * Cfour * specific_area[tex_class] * dt;
 
-                                    if (daily_water.Checked) { weathered_mass_kg *= waterfactor[row, col]; }
+                                    if (ck_daily_water) { weathered_mass_kg *= waterfactor[row, col]; }
 
                                     //Debug.WriteLine(" weath mass for layer " + layer + " class " + tex_class + " is " + weathered_mass_kg + " " + Math.Exp(-Cthree * depth));
                                     // note that the chem_weath constant is in kg/m2 mineral surface / y (in contrast to the original value from Salvador Blanes (mol/m2 mineral/s)
@@ -501,7 +507,7 @@ namespace LORICA4
                                     Debug.WriteLine(" Warning: more than 100% of leached mass wants to become fine clay. This may indicate an error. Capping at 100%");
                                     fraction_neoform = 1;
                                 }
-                                if (daily_water.Checked) { fraction_neoform *= waterfactor[row, col]; }
+                                if (ck_daily_water) { fraction_neoform *= waterfactor[row, col]; }
                                 texture_kg[row, col, layer, 4] += total_weath_mass * fraction_neoform;
                                 total_fine_neoformed_mass_kg += total_weath_mass * fraction_neoform;
                                 total_weath_mass -= total_weath_mass * fraction_neoform;
@@ -513,11 +519,11 @@ namespace LORICA4
                 }
             }  //);
                //timeseries
-            if (timeseries.total_chem_weath_checkbox.Checked)
+            if (ck_total_chem_weath_checkbox)
             {
                 timeseries_matrix[t, timeseries_order[24]] = total_chem_weathered_mass_kg;
             }
-            if (timeseries.total_fine_formed_checkbox.Checked)
+            if (ck_total_fine_formed_checkbox)
             {
                 timeseries_matrix[t, timeseries_order[25]] = total_fine_neoformed_mass_kg;
             }
@@ -526,6 +532,10 @@ namespace LORICA4
 
         void soil_bioturbation_mixing()
         {
+            bool ck_CN_checkbox = CN_checkbox.Checked;
+            bool ck_OSL_checkbox = OSL_checkbox.Checked;
+            bool ck_Proglacial_checkbox = Proglacial_checkbox.Checked;
+            bool ck_total_mass_bioturbed_checkbox = timeseries.total_mass_bioturbed_checkbox.Checked;
             try
             {
                 //for bioturbation, we first calculate how much bioturbation (kg) this cell will experience, given its thickness
@@ -550,12 +560,12 @@ namespace LORICA4
 #endif
                 double total_BT_transport_kgm = 0;
                 double total_young_som_kg, total_old_som_kg;
-                //if (CN_checkbox.Checked) { CN_before = total_CNs(); }
+                //if (ck_CN_checkbox) { CN_before = total_CNs(); }
                 for (row = 0; row < nr; row++)
                 {
                     for (col = 0; col < nc; col++)
                     {
-                        if (Proglacial_checkbox.Checked)
+                        if (ck_Proglacial_checkbox)
                         {
                             if (glacier_cell[row, col] != 1)
                             {
@@ -608,33 +618,42 @@ namespace LORICA4
 
                                     total_mass_bioturbed_kg += local_bioturbation_kg;
 
+                                    double[] fine_mass = new double[max_soil_layers];
+                                    for (int kfm = 0; kfm < max_soil_layers; kfm++) { fine_mass[kfm] = total_layer_fine_earth_mass_kg(row, col, kfm); }
+                                    // b2: factorized Exp tables, Exp(-(z-depth)/dd) = Exp(-z/dd)*Exp(depth/dd)  (ulp-level difference)
+                                    double dd_bt_m = bioturbation_decay_depth_m * 2;
+                                    double[] zc = new double[max_soil_layers + 1];
+                                    zc[0] = 0;
+                                    for (int k = 0; k < max_soil_layers; k++) { zc[k + 1] = zc[k] + layerthickness_m[row, col, k] / 2; }
+                                    double[] Ez = new double[max_soil_layers + 1];   // Exp(+zc/dd)
+                                    double[] En = new double[max_soil_layers + 1];   // Exp(-zc/dd); note depth of layer l == zc[l]
+                                    double[] Ezb = new double[max_soil_layers];      // Exp(+z_bottom/dd)
+                                    double[] Et = new double[max_soil_layers];       // Exp(-thickness), self-pair term
+                                    for (int k = 0; k <= max_soil_layers; k++) { Ez[k] = Math.Exp(zc[k] / dd_bt_m); En[k] = Math.Exp(-zc[k] / dd_bt_m); }
+                                    for (int k = 0; k < max_soil_layers; k++) { Ezb[k] = Math.Exp((zc[k] + layerthickness_m[row, col, k]) / dd_bt_m); Et[k] = Math.Exp(-layerthickness_m[row, col, k]); }
+                                    double Etot = Math.Exp(-total_soil_thickness_m / dd_bt_m);
                                     depth = 0;
                                     for (layer = 0; layer < max_soil_layers; layer++)
                                     {
 
-                                        if (total_layer_fine_earth_mass_kg(row, col, layer) > 0)  //this says: if the layer actually exists
+                                        if (fine_mass[layer] > 0)  //this says: if the layer actually exists
 
                                         {
-                                            double dd_bt_m = bioturbation_decay_depth_m * 2; // possible adjustments to second depth decay for bioturbation are possible here
-
-
                                             //double total_BT_depth_decay_index = 
                                             //    -1/dd_bt*(Math.Exp(-dd_bt*(z_toplayer - 0)) - Math.Exp(-dd_bt*(z_toplayer - z_toplayer))) +
                                             //    -1/dd_bt*(Math.Exp(-dd_bt*(total_soil_thickness_m - z_bottomlayer)) - Math.Exp(-dd_bt*(z_bottomlayer - z_bottomlayer)));                                    
 
 
-                                            double check_BT_dd = 0;
-
                                             //integration over the exponential decay function in JGR 2006 for the entire profile, and for the current layer.
                                             //then calculate the fraction of bioturbation that will happen in this layer, and multiply with total bioturbation in this cell
-                                            fine_layer_mass = total_layer_fine_earth_mass_kg(row, col, layer);
+                                            fine_layer_mass = fine_mass[layer];
 
                                             layer_bioturbation_kg = activity_fraction(bioturbation_decay_depth_m, total_soil_thickness_m, depth, depth + layerthickness_m[row, col, layer]) * local_bioturbation_kg;
                                             depth += layerthickness_m[row, col, layer] / 2;  ///ArT development needed
 
                                             double total_BT_depth_decay_index =
-                                                -1 / dd_bt_m * (Math.Exp(- (depth - 0)/ dd_bt_m) - 1) +  //AleG_june26 // upper part of the curve //Should this also be changed since dd_bt_m is now m instead of 1/m? AleG
-                                                -1 / dd_bt_m * (Math.Exp(-(total_soil_thickness_m - depth)/ dd_bt_m) - 1);  //AleG_june26 // lower part of the curve //Should this also be changed since dd_bt_m is now m instead of 1/m? AleG
+                                                -1 / dd_bt_m * (En[layer] - 1) +
+                                                -1 / dd_bt_m * (Ez[layer] * Etot - 1);
 
 
                                             otherdepth = 0; distance = 0;
@@ -645,13 +664,13 @@ namespace LORICA4
                                             //now look at all other layers and decide which one of them exchanges how much of that good stuff.
                                             //Here we include the source layer as wel, to prevent errors and inconsistencies with different layer thicknesses
                                             var mass_distances = new List<double>();
-                                            var depths = new List<double>();
-                                            var depthdecays = new List<double>();
                                             var P_fromto_list = new List<double>();
                                             var P_tofrom_list = new List<double>();
 
                                             otherdepth = 0; distance = 0;
                                             double layer_BT_depth_decay_index = 0;
+                                            double[] mixture_kg = new double[7];
+                                            double[,] texture_out_total = new double[n_texture_classes, 4];
                                             for (otherlayer = 0; otherlayer < max_soil_layers; otherlayer++)
                                             {
                                                 double z_topotherlayer = otherdepth;
@@ -659,27 +678,23 @@ namespace LORICA4
 
                                                 if (otherlayer < layer) // above the bioturbated layer
                                                 {
-                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(depth - z_topotherlayer) / dd_bt_m) - Math.Exp(-(depth - z_bottomotherlayer) / dd_bt_m));
+                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[otherlayer] * En[layer] - Ezb[otherlayer] * En[layer]);
 
                                                 }
                                                 if (otherlayer == layer) // if layer is the same layer. Can it be excluded here and in the calculations? It should be included in calculating the depth profiles
                                                 {
-                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(depth - z_topotherlayer) / dd_bt_m) - 1) +
-                                                    -1 / (Math.Exp(-dd_bt_m * (z_bottomotherlayer - depth) / dd_bt_m) - 1);
+                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[layer] * En[layer] - 1) +
+                                                    -1 / (Et[layer] - 1);
 
                                                 }
                                                 if (otherlayer > layer) // below the bioturbated layer
                                                 {
-                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(z_bottomotherlayer - depth) / dd_bt_m) - Math.Exp(-(z_topotherlayer - depth) / dd_bt_m));
+                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[layer] / Ezb[otherlayer] - Ez[layer] / Ez[otherlayer]);
                                                 }
 
                                                 otherdepth += layerthickness_m[row, col, otherlayer] / 2; // MM moved out of if-function, otherwise distance is not calculated correctly
-                                                if (total_layer_fine_earth_mass_kg(row, col, otherlayer) > 0 & layer != otherlayer)  //this says: if the other layer actually exists
+                                                if (fine_mass[otherlayer] > 0 & layer != otherlayer)  //this says: if the other layer actually exists
                                                 {
-                                                    depthdecays.Add(layer_BT_depth_decay_index / total_BT_depth_decay_index);
-                                                    depths.Add(otherdepth);
-
-                                                    check_BT_dd += layer_BT_depth_decay_index / total_BT_depth_decay_index;
                                                     distance = Math.Abs(otherdepth - depth);
 
 
@@ -695,7 +710,7 @@ namespace LORICA4
 
                                                     //weathered_mass_kg may be more than present in the other layer, the current layer, or both - in that case one or both of the layers will become mixtures of the original two layers
                                                     double fromlayertomixture_kg = 0, fromotherlayertomixture_kg = 0, totalmixturemass_kg = 0, massfromlayer = 0, massfromotherlayer = 0, dmass_l, dmass_ol;
-                                                    double[] mixture_kg = new double[7];
+                                                    Array.Clear(mixture_kg, 0, 7);
                                                     fromlayertomixture_kg = Math.Min(fine_layer_mass, (interlayer_bioturbation_kg / 2));
                                                     fromotherlayertomixture_kg = Math.Min(fine_otherlayer_mass, (interlayer_bioturbation_kg / 2));
                                                     // totalmixturemass_kg = fromlayertomixture_kg + fromotherlayertomixture_kg;
@@ -704,7 +719,6 @@ namespace LORICA4
                                                     {
                                                         //now add to mixture, and take from donors
                                                         double massin_l = 0, massin_ol = 0, prob_layer = 0, prob_otherlayer = 0, d_CN_l, d_CN_ol, cn_pool;
-                                                        double[,] texture_out_total = new double[n_texture_classes, 4];
                                                         // texture
                                                         for (int prop = 1; prop < 5; prop++)
                                                         {
@@ -780,7 +794,7 @@ namespace LORICA4
 
                                                         }
 
-                                                        if (CN_checkbox.Checked)
+                                                        if (ck_CN_checkbox)
                                                         {
                                                             // MvdM develop: change probabilities for sand and clay fractions. Should be the same as the current code, but will look nicer
                                                             for (int cn = 0; cn < n_cosmo; cn++) // For all CNs. Mixing is independent of grain size, so all fractions get mixed evenly
@@ -795,7 +809,7 @@ namespace LORICA4
                                                             }
 
                                                         }
-                                                        if (OSL_checkbox.Checked)
+                                                        if (ck_OSL_checkbox)
                                                         {
                                                             prob_layer = texture_out_total[1, 0] / texture_out_total[1, 1]; // sand fraction leaving the layer
                                                             prob_otherlayer = texture_out_total[1, 2] / texture_out_total[1, 3]; // sand fraction leaving the other layer
@@ -949,16 +963,30 @@ namespace LORICA4
 
                                 total_mass_bioturbed_kg += local_bioturbation_kg;
 
+                                double[] fine_mass = new double[max_soil_layers];
+                                for (int kfm = 0; kfm < max_soil_layers; kfm++) { fine_mass[kfm] = total_layer_fine_earth_mass_kg(row, col, kfm); }
+                                // b2: factorized Exp tables, Exp(-(z-depth)/dd) = Exp(-z/dd)*Exp(depth/dd)  (ulp-level difference)
+                                double dd_bt_m = bioturbation_decay_depth_m * 2;
+                                double[] zc = new double[max_soil_layers + 1];
+                                zc[0] = 0;
+                                for (int k = 0; k < max_soil_layers; k++) { zc[k + 1] = zc[k] + layerthickness_m[row, col, k] / 2; }
+                                double[] Ez = new double[max_soil_layers + 1];   // Exp(+zc/dd)
+                                double[] En = new double[max_soil_layers + 1];   // Exp(-zc/dd); depth of layer l == zc[l]
+                                double[] Ezb = new double[max_soil_layers];      // Exp(+z_bottom/dd)
+                                double[] Et = new double[max_soil_layers];       // Exp(-thickness), self-pair term
+                                double[] E2n = new double[max_soil_layers + 1];  // Exp(-dd*zc)   (this copy's total-index formula)
+                                double[] E2p = new double[max_soil_layers + 1];  // Exp(+dd*zc)
+                                for (int k = 0; k <= max_soil_layers; k++) { Ez[k] = Math.Exp(zc[k] / dd_bt_m); En[k] = Math.Exp(-zc[k] / dd_bt_m); E2n[k] = Math.Exp(-dd_bt_m * zc[k]); E2p[k] = Math.Exp(dd_bt_m * zc[k]); }
+                                for (int k = 0; k < max_soil_layers; k++) { Ezb[k] = Math.Exp((zc[k] + layerthickness_m[row, col, k]) / dd_bt_m); Et[k] = Math.Exp(-layerthickness_m[row, col, k]); }
+                                double Etot = Math.Exp(-total_soil_thickness_m / dd_bt_m);
+                                double Etot2 = Math.Exp(-dd_bt_m * total_soil_thickness_m);
                                 depth = 0;
                                 for (layer = 0; layer < max_soil_layers; layer++)
                                 {
 
-                                    if (total_layer_fine_earth_mass_kg(row, col, layer) > 0)  //this says: if the layer actually exists
+                                    if (fine_mass[layer] > 0)  //this says: if the layer actually exists
 
                                     {
-                                        double dd_bt_m = bioturbation_decay_depth_m * 2; // possible adjustments to second depth decay for bioturbation are possible here
-
-
                                         //double total_BT_depth_decay_index = 
                                         //    -1/dd_bt*(Math.Exp(-dd_bt*(z_toplayer - 0)) - Math.Exp(-dd_bt*(z_toplayer - z_toplayer))) +
                                         //    -1/dd_bt*(Math.Exp(-dd_bt*(total_soil_thickness_m - z_bottomlayer)) - Math.Exp(-dd_bt*(z_bottomlayer - z_bottomlayer)));                                    
@@ -968,14 +996,14 @@ namespace LORICA4
 
                                         //integration over the exponential decay function in JGR 2006 for the entire profile, and for the current layer.
                                         //then calculate the fraction of bioturbation that will happen in this layer, and multiply with total bioturbation in this cell
-                                        fine_layer_mass = total_layer_fine_earth_mass_kg(row, col, layer);
+                                        fine_layer_mass = fine_mass[layer];
 
                                         layer_bioturbation_kg = activity_fraction(bioturbation_decay_depth_m, total_soil_thickness_m, depth, depth + layerthickness_m[row, col, layer]) * local_bioturbation_kg;
                                         depth += layerthickness_m[row, col, layer] / 2;  ///ArT development needed
 
                                         double total_BT_depth_decay_index =
-                                            -1 / dd_bt_m * (Math.Exp(-dd_bt_m * (depth - 0)) - 1) + // upper part of the curve //Should this also be changed since dd_bt_m is now m instead of 1/m? AleG
-                                            -1 / dd_bt_m * (Math.Exp(-dd_bt_m * (total_soil_thickness_m - depth)) - 1); // lower part of the curve //Should this also be changed since dd_bt_m is now m instead of 1/m? AleG
+                                            -1 / dd_bt_m * (E2n[layer] - 1) +
+                                            -1 / dd_bt_m * (Etot2 * E2p[layer] - 1);
 
 
                                         otherdepth = 0; distance = 0;
@@ -993,6 +1021,8 @@ namespace LORICA4
 
                                         otherdepth = 0; distance = 0;
                                         double layer_BT_depth_decay_index = 0;
+                                        double[] mixture_kg = new double[7];
+                                        double[,] texture_out_total = new double[n_texture_classes, 4];
                                         for (otherlayer = 0; otherlayer < max_soil_layers; otherlayer++)
                                         {
                                             double z_topotherlayer = otherdepth;
@@ -1000,22 +1030,22 @@ namespace LORICA4
 
                                             if (otherlayer < layer) // above the bioturbated layer
                                             {
-                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(depth - z_topotherlayer) / dd_bt_m) - Math.Exp(-(depth - z_bottomotherlayer) / dd_bt_m));
+                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[otherlayer] * En[layer] - Ezb[otherlayer] * En[layer]);
 
                                             }
                                             if (otherlayer == layer) // if layer is the same layer. Can it be excluded here and in the calculations? It should be included in calculating the depth profiles
                                             {
-                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(depth - z_topotherlayer) / dd_bt_m) - 1) +
-                                                -1 / (Math.Exp(-dd_bt_m * (z_bottomotherlayer - depth) / dd_bt_m) - 1);
+                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[layer] * En[layer] - 1) +
+                                                -1 / (Et[layer] - 1);
 
                                             }
                                             if (otherlayer > layer) // below the bioturbated layer
                                             {
-                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(z_bottomotherlayer - depth) / dd_bt_m) - Math.Exp(-(z_topotherlayer - depth) / dd_bt_m));
+                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[layer] / Ezb[otherlayer] - Ez[layer] / Ez[otherlayer]);
                                             }
 
                                             otherdepth += layerthickness_m[row, col, otherlayer] / 2; // MM moved out of if-function, otherwise distance is not calculated correctly
-                                            if (total_layer_fine_earth_mass_kg(row, col, otherlayer) > 0 & layer != otherlayer)  //this says: if the other layer actually exists
+                                            if (fine_mass[otherlayer] > 0 & layer != otherlayer)  //this says: if the other layer actually exists
                                             {
                                                 depthdecays.Add(layer_BT_depth_decay_index / total_BT_depth_decay_index);
                                                 depths.Add(otherdepth);
@@ -1036,7 +1066,7 @@ namespace LORICA4
 
                                                 //weathered_mass_kg may be more than present in the other layer, the current layer, or both - in that case one or both of the layers will become mixtures of the original two layers
                                                 double fromlayertomixture_kg = 0, fromotherlayertomixture_kg = 0, totalmixturemass_kg = 0, massfromlayer = 0, massfromotherlayer = 0, dmass_l, dmass_ol;
-                                                double[] mixture_kg = new double[7];
+                                                    Array.Clear(mixture_kg, 0, 7);
                                                 fromlayertomixture_kg = Math.Min(fine_layer_mass, (interlayer_bioturbation_kg / 2));
                                                 fromotherlayertomixture_kg = Math.Min(fine_otherlayer_mass, (interlayer_bioturbation_kg / 2));
                                                 // totalmixturemass_kg = fromlayertomixture_kg + fromotherlayertomixture_kg;
@@ -1045,7 +1075,6 @@ namespace LORICA4
                                                 {
                                                     //now add to mixture, and take from donors
                                                     double massin_l = 0, massin_ol = 0, prob_layer = 0, prob_otherlayer = 0, d_CN_l, d_CN_ol, cn_pool;
-                                                    double[,] texture_out_total = new double[n_texture_classes, 4];
                                                     // texture
                                                     for (int prop = 1; prop < 5; prop++)
                                                     {
@@ -1121,7 +1150,7 @@ namespace LORICA4
 
                                                     }
 
-                                                    if (CN_checkbox.Checked)
+                                                    if (ck_CN_checkbox)
                                                     {
                                                         // MvdM develop: change probabilities for sand and clay fractions. Should be the same as the current code, but will look nicer
                                                         for (int cn = 0; cn < n_cosmo; cn++) // For all CNs. Mixing is independent of grain size, so all fractions get mixed evenly
@@ -1136,7 +1165,7 @@ namespace LORICA4
                                                         }
 
                                                     }
-                                                    if (OSL_checkbox.Checked)
+                                                    if (ck_OSL_checkbox)
                                                     {
                                                         prob_layer = texture_out_total[1, 0] / texture_out_total[1, 1]; // sand fraction leaving the layer
                                                         prob_otherlayer = texture_out_total[1, 2] / texture_out_total[1, 3]; // sand fraction leaving the other layer
@@ -1243,7 +1272,7 @@ namespace LORICA4
                 } // end for row
                   // if (findnegativetexture()) { Debugger.Break(); }
 
-                if (timeseries.total_mass_bioturbed_checkbox.Checked)
+                if (ck_total_mass_bioturbed_checkbox)
                 {
                     timeseries_matrix[t, timeseries_order[27]] = total_mass_bioturbed_kg;
                 }
@@ -1259,6 +1288,9 @@ namespace LORICA4
 
         void soil_bioturbation_mounding()
         {
+            bool ck_CN_checkbox = CN_checkbox.Checked;
+            bool ck_Proglacial_checkbox = Proglacial_checkbox.Checked;
+            bool ck_total_mass_bioturbed_checkbox = timeseries.total_mass_bioturbed_checkbox.Checked;
             try
             {
                 double local_bioturbation_kg, layer_bioturbation_kg;
@@ -1277,13 +1309,13 @@ namespace LORICA4
 #endif
                 double total_BT_transport_kgm = 0;
                 double bioturbated_fraction;
-                //if (CN_checkbox.Checked) { CN_before = total_CNs(); }
+                //if (ck_CN_checkbox) { CN_before = total_CNs(); }
                 for (row = 0; row < nr; row++)
                 {
                     for (col = 0; col < nc; col++)
                     {
 
-                        if (Proglacial_checkbox.Checked)
+                        if (ck_Proglacial_checkbox)
                         {
                             if (glacier_cell[row, col] != 1)
                             {
@@ -1422,7 +1454,7 @@ namespace LORICA4
                 } // end for row
                   // if (findnegativetexture()) { Debugger.Break(); }
 
-                if (timeseries.total_mass_bioturbed_checkbox.Checked)
+                if (ck_total_mass_bioturbed_checkbox)
                 {
                     timeseries_matrix[t, timeseries_order[19]] = total_mass_bioturbed_kg;
                 }
@@ -1947,6 +1979,8 @@ namespace LORICA4
 
         void soil_carbon_cycle()
         {
+            bool ck_Proglacial_checkbox = Proglacial_checkbox.Checked;
+            bool ck_total_OM_input_checkbox = timeseries.total_OM_input_checkbox.Checked;
             try
             {
                 double local_OM_input_kg, layer_OM_input_kg;
@@ -1969,7 +2003,7 @@ namespace LORICA4
                     for (col = 0; col < nc; col++)
                     {// update soil thickni
                         total_soil_thickness = 0;
-                        if (Proglacial_checkbox.Checked)
+                        if (ck_Proglacial_checkbox)
                         {
                             if (glacier_cell[row, col] != 1)
                             {
@@ -2098,7 +2132,7 @@ namespace LORICA4
                     }
 
                 }
-                if (timeseries.total_OM_input_checkbox.Checked)
+                if (ck_total_OM_input_checkbox)
                 {
                     timeseries_matrix[t, timeseries_order[28]] = total_OM_input_kg;
                 }
@@ -2114,10 +2148,15 @@ namespace LORICA4
 
         void soil_clay_translocation()
         {
+            bool ck_CN_checkbox = CN_checkbox.Checked;
+            bool ck_CT_depth_decay_checkbox = CT_depth_decay_checkbox.Checked;
+            bool ck_Proglacial_checkbox = Proglacial_checkbox.Checked;
+            bool ck_daily_water = daily_water.Checked;
+            bool ck_total_fine_eluviated_checkbox = timeseries.total_fine_eluviated_checkbox.Checked;
             //possibly a function of local wetness / infiltration, but for now not/.
             double Iavg = 0, Imin = 10000000, Imax = 0;
 
-            if (daily_water.Checked)
+            if (ck_daily_water)
             {
                 int Icount = 0;
                 for (row = 0; row < nr; row++)
@@ -2148,7 +2187,7 @@ namespace LORICA4
 
                         depth = 0;
 
-                        if (Proglacial_checkbox.Checked)
+                        if (ck_Proglacial_checkbox)
                         {
                             if (glacier_cell[row, col] != 1)
                             {
@@ -2161,10 +2200,10 @@ namespace LORICA4
                                             depth += layerthickness_m[row, col, layer] / 2;
                                             double totalweight = texture_kg[row, col, layer, 0] + texture_kg[row, col, layer, 1] + texture_kg[row, col, layer, 2] + texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4] + young_SOM_kg[row, col, layer] + old_SOM_kg[row, col, layer];
                                             //calculate the mass of eluviation
-                                            if (CT_depth_decay_checkbox.Checked) { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * Math.Exp(-ct_depthdec * depth) * dt * dx * dx; }
+                                            if (ck_CT_depth_decay_checkbox) { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * Math.Exp(-ct_depthdec * depth) * dt * dx * dx; }
                                             else { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * dt * dx * dx; }
                                             //
-                                            if (daily_water.Checked)
+                                            if (ck_daily_water)
                                             {
                                                 eluviated_kg *= waterfactor[row, col];
 
@@ -2176,7 +2215,7 @@ namespace LORICA4
                                             texture_kg[row, col, layer, 4] -= eluviated_kg;
                                             texture_kg[row, col, layer + 1, 4] += eluviated_kg;
 
-                                            if (CN_checkbox.Checked) // transport of meteoric Be-10 with clay fraction
+                                            if (ck_CN_checkbox) // transport of meteoric Be-10 with clay fraction
                                             {
                                                 CN_transport = CN_atoms_cm2[row, col, layer, 0] * (eluviated_kg / (texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4]));
                                                 CN_atoms_cm2[row, col, layer, 0] -= CN_transport;
@@ -2210,10 +2249,10 @@ namespace LORICA4
                                         depth += layerthickness_m[row, col, layer] / 2;
                                         double totalweight = texture_kg[row, col, layer, 0] + texture_kg[row, col, layer, 1] + texture_kg[row, col, layer, 2] + texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4] + young_SOM_kg[row, col, layer] + old_SOM_kg[row, col, layer];
                                         //calculate the mass of eluviation
-                                        if (CT_depth_decay_checkbox.Checked) { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * Math.Exp(-ct_depthdec * depth) * dt * dx * dx; }
+                                        if (ck_CT_depth_decay_checkbox) { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * Math.Exp(-ct_depthdec * depth) * dt * dx * dx; }
                                         else { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * dt * dx * dx; }
                                         //
-                                        if (daily_water.Checked)
+                                        if (ck_daily_water)
                                         {
                                             eluviated_kg *= waterfactor[row, col];
 
@@ -2225,7 +2264,7 @@ namespace LORICA4
                                         texture_kg[row, col, layer, 4] -= eluviated_kg;
                                         texture_kg[row, col, layer + 1, 4] += eluviated_kg;
 
-                                        if (CN_checkbox.Checked) // transport of meteoric Be-10 with clay fraction
+                                        if (ck_CN_checkbox) // transport of meteoric Be-10 with clay fraction
                                         {
                                             CN_transport = CN_atoms_cm2[row, col, layer, 0] * (eluviated_kg / (texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4]));
                                             CN_atoms_cm2[row, col, layer, 0] -= CN_transport;
@@ -2249,7 +2288,7 @@ namespace LORICA4
                         }
                     }
                 }
-                if (timeseries.total_fine_eluviated_checkbox.Checked)
+                if (ck_total_fine_eluviated_checkbox)
                 {
                     timeseries_matrix[t, timeseries_order[25]] = total_fine_eluviated_mass_kg;
                 }
