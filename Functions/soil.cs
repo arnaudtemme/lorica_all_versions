@@ -29,6 +29,8 @@ namespace LORICA4
         }
         void soil_physical_weathering()  // calculate physical weathering
         {
+            bool ck_Checked = Proglacial_checkbox.Checked;
+            bool ck_Checked = timeseries.timeseries_cell_waterflow_check.Checked;
             // Constants and small thresholds
             const double EPS = 1e-12;      // small number for numeric guards
             const double NEG_TOL = -1e-12; // tolerance for negative checks
@@ -316,6 +318,10 @@ namespace LORICA4
 
         void soil_chemical_weathering()
         {
+            bool ck_Checked = Proglacial_checkbox.Checked;
+            bool ck_Checked = daily_water.Checked;
+            bool ck_Checked = timeseries.total_chem_weath_checkbox.Checked;
+            bool ck_Checked = timeseries.total_fine_formed_checkbox.Checked;
             int cells = nr * nc;
             int layer, tex_class;
             double depth, weathered_mass_kg, total_weath_mass, fraction_neoform;
@@ -526,6 +532,10 @@ namespace LORICA4
 
         void soil_bioturbation_mixing()
         {
+            bool ck_Checked = CN_checkbox.Checked;
+            bool ck_Checked = OSL_checkbox.Checked;
+            bool ck_Checked = Proglacial_checkbox.Checked;
+            bool ck_Checked = timeseries.total_mass_bioturbed_checkbox.Checked;
             try
             {
                 //for bioturbation, we first calculate how much bioturbation (kg) this cell will experience, given its thickness
@@ -1259,6 +1269,9 @@ namespace LORICA4
 
         void soil_bioturbation_mounding()
         {
+            bool ck_Checked = CN_checkbox.Checked;
+            bool ck_Checked = Proglacial_checkbox.Checked;
+            bool ck_Checked = timeseries.total_mass_bioturbed_checkbox.Checked;
             try
             {
                 double local_bioturbation_kg, layer_bioturbation_kg;
@@ -1947,6 +1960,8 @@ namespace LORICA4
 
         void soil_carbon_cycle()
         {
+            bool ck_Checked = Proglacial_checkbox.Checked;
+            bool ck_Checked = timeseries.total_OM_input_checkbox.Checked;
             try
             {
                 double local_OM_input_kg, layer_OM_input_kg;
@@ -2114,6 +2129,11 @@ namespace LORICA4
 
         void soil_clay_translocation()
         {
+            bool ck_Checked = CN_checkbox.Checked;
+            bool ck_Checked = CT_depth_decay_checkbox.Checked;
+            bool ck_Checked = Proglacial_checkbox.Checked;
+            bool ck_Checked = daily_water.Checked;
+            bool ck_Checked = timeseries.total_fine_eluviated_checkbox.Checked;
             //possibly a function of local wetness / infiltration, but for now not/.
             double Iavg = 0, Imin = 10000000, Imax = 0;
 

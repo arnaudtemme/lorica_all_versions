@@ -481,6 +481,12 @@ namespace LORICA4
 
         void calculate_water_ero_sed_daily()
         {
+            bool ck_only_waterflow = only_waterflow_checkbox.Checked;
+            bool ck_OSL = OSL_checkbox.Checked;
+            bool ck_CN = CN_checkbox.Checked;
+            bool ck_Proglacial = Proglacial_checkbox.Checked;
+            bool ck_time_evap = check_time_evap.Checked;
+            bool ck_time_infil = check_time_infil.Checked;
             if (NA_in_map(dtm) > 0 | NA_in_map(soildepth_m) > 0)
             {
                 Debug.WriteLine("we1");
@@ -505,7 +511,7 @@ namespace LORICA4
             {
                 for (int col = 0; col < nc; col++)
                 {
-                    if (only_waterflow_checkbox.Checked == false)
+                    if (ck_only_waterflow == false)
                         {
 
                             for (size = 0; size < n_texture_classes; size++)
@@ -518,13 +524,13 @@ namespace LORICA4
                             dz_sed_m[row, col] = 0;
                             lake_sed_m[row, col] = 0;
 
-                            if (OSL_checkbox.Checked)
+                            if (ck_OSL)
                             {
                                 OSL_grainages_in_transport[row, col] = new int[] { };
                                 OSL_depositionages_in_transport[row, col] = new int[] { };
                                 OSL_surfacedcount_in_transport[row, col] = new int[] { };
                             }
-                            if (CN_checkbox.Checked)
+                            if (ck_CN)
                             {
                                 for (int i_cn = 0; i_cn < n_cosmo; i_cn++)
                                 {
@@ -658,14 +664,14 @@ namespace LORICA4
                                 young_SOM_kg[row, col, 0] += young_SOM_in_transport_kg[row, col];  //all in kg
 
                                 // now geochronology
-                                if (CN_checkbox.Checked)
+                                if (ck_CN)
                                 {
                                     for (int cn_i = 0; cn_i < n_cosmo; cn_i++)
                                     {
                                         CN_atoms_cm2[row, col, 0, cn_i] += CN_in_transport[row, col, cn_i];
                                     }
                                 }
-                                if (OSL_checkbox.Checked)
+                                if (ck_OSL)
                                 {
                                     transport_ero_sed_OSL_by_WE(row, col, 0, 0, 0, 1, 0, 0, 1); // Deposit all grains in transport at this location
                                 }
@@ -687,7 +693,7 @@ namespace LORICA4
                 total_rain_m = 0; total_evap_m = 0; total_infil_m = 0;
                 total_rain_m3 = 0; total_evap_m3 = 0; total_infil_m3 = 0; total_outflow_m3 = 0;
                 wet_cells = 0; eroded_cells = 0; deposited_cells = 0;
-                if (Proglacial_checkbox.Checked) //Proglacial
+                if (ck_Proglacial) //Proglacial
                 {
                     total_meltwater_m = 0;
                     total_meltwater_m3 = 0;
@@ -699,7 +705,7 @@ namespace LORICA4
                     {
                         if (dtm[row, col] != nodata_value)
                         {
-                            if (only_waterflow_checkbox.Checked == false)
+                            if (ck_only_waterflow == false)
                             {
                                 double old_thickness = soildepth_m[row, col];
                                 update_all_layer_thicknesses(row, col);
@@ -723,7 +729,7 @@ namespace LORICA4
                             total_infil_m += infil_value_m;
 
                             
-                            if (Proglacial_checkbox.Checked == true)
+                            if (ck_Proglacial == true)
                             {
                                 total_meltwater_m += meltwater_m[row, col];
                                 sum_meltwater_m[row, col] += meltwater_m[row, col];
@@ -765,6 +771,28 @@ namespace LORICA4
 
         void calculate_water_ero_sed()    //where the water starts flowing, eroding and transporting
         {
+            bool ck_Checked = CN_checkbox.Checked;
+            bool ck_Checked = OSL_checkbox.Checked;
+            bool ck_Checked = Proglacial_checkbox.Checked;
+            bool ck_Checked = check_time_evap.Checked;
+            bool ck_Checked = check_time_infil.Checked;
+            bool ck_Checked = only_waterflow_checkbox.Checked;
+            bool ck_Checked = timeseries.timeseries_SDR_check.Checked;
+            bool ck_Checked = timeseries.timeseries_cell_altitude_check.Checked;
+            bool ck_Checked = timeseries.timeseries_cell_waterflow_check.Checked;
+            bool ck_Checked = timeseries.timeseries_net_ero_check.Checked;
+            bool ck_Checked = timeseries.timeseries_number_dep_check.Checked;
+            bool ck_Checked = timeseries.timeseries_number_erosion_check.Checked;
+            bool ck_Checked = timeseries.timeseries_number_waterflow_check.Checked;
+            bool ck_Checked = timeseries.timeseries_outflow_cells_checkbox.Checked;
+            bool ck_Checked = timeseries.timeseries_sedexport_checkbox.Checked;
+            bool ck_Checked = timeseries.timeseries_total_average_alt_check.Checked;
+            bool ck_Checked = timeseries.timeseries_total_dep_check.Checked;
+            bool ck_Checked = timeseries.timeseries_total_ero_check.Checked;
+            bool ck_Checked = timeseries.timeseries_total_evap_check.Checked;
+            bool ck_Checked = timeseries.timeseries_total_infil_check.Checked;
+            bool ck_Checked = timeseries.timeseries_total_outflow_check.Checked;
+            bool ck_Checked = timeseries.timeseries_total_rain_check.Checked;
             Debug.WriteLine("calculating erosion");
             //this.InfoStatusPanel.Text = "water erosion calculation";
             dhmax_errors = 0;
@@ -2651,6 +2679,10 @@ namespace LORICA4
 
         void calculate_slide_new()
         {
+            bool ck_Checked = ls_mix_radio_1.Checked;
+            bool ck_Checked = ls_mix_radio_2.Checked;
+            bool ck_Checked = ls_mix_radio_3.Checked;
+            bool ck_Checked = timeseries.timeseries_slide_checkbox.Checked;
             Debug.WriteLine("started new land sliding at time " + t);
             double minimum_slope_for_movement_tan = 0.7; //safety option
             double runout_ratio = 0.4;  //safety option
@@ -3629,6 +3661,7 @@ namespace LORICA4
 
         private void calculate_creep()
         {
+            bool ck_Checked = daily_water.Checked;
             //Debug.WriteLine("start of creep with diffusivity at " + potential_creep_kg_m2_y);
             try
             {
@@ -4207,6 +4240,8 @@ namespace LORICA4
 
         private void calculate_tree_fall()
         {
+            bool ck_Checked = CN_checkbox.Checked;
+            bool ck_Checked = OSL_checkbox.Checked;
 #if DEBUG
             double tf_mass_before = total_catchment_mass_double();
 #endif
