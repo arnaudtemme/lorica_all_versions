@@ -618,33 +618,42 @@ namespace LORICA4
 
                                     total_mass_bioturbed_kg += local_bioturbation_kg;
 
+                                    double[] fine_mass = new double[max_soil_layers];
+                                    for (int kfm = 0; kfm < max_soil_layers; kfm++) { fine_mass[kfm] = total_layer_fine_earth_mass_kg(row, col, kfm); }
+                                    // b2: factorized Exp tables, Exp(-(z-depth)/dd) = Exp(-z/dd)*Exp(depth/dd)  (ulp-level difference)
+                                    double dd_bt_m = bioturbation_decay_depth_m * 2;
+                                    double[] zc = new double[max_soil_layers + 1];
+                                    zc[0] = 0;
+                                    for (int k = 0; k < max_soil_layers; k++) { zc[k + 1] = zc[k] + layerthickness_m[row, col, k] / 2; }
+                                    double[] Ez = new double[max_soil_layers + 1];   // Exp(+zc/dd)
+                                    double[] En = new double[max_soil_layers + 1];   // Exp(-zc/dd); note depth of layer l == zc[l]
+                                    double[] Ezb = new double[max_soil_layers];      // Exp(+z_bottom/dd)
+                                    double[] Et = new double[max_soil_layers];       // Exp(-thickness), self-pair term
+                                    for (int k = 0; k <= max_soil_layers; k++) { Ez[k] = Math.Exp(zc[k] / dd_bt_m); En[k] = Math.Exp(-zc[k] / dd_bt_m); }
+                                    for (int k = 0; k < max_soil_layers; k++) { Ezb[k] = Math.Exp((zc[k] + layerthickness_m[row, col, k]) / dd_bt_m); Et[k] = Math.Exp(-layerthickness_m[row, col, k]); }
+                                    double Etot = Math.Exp(-total_soil_thickness_m / dd_bt_m);
                                     depth = 0;
                                     for (layer = 0; layer < max_soil_layers; layer++)
                                     {
 
-                                        if (total_layer_fine_earth_mass_kg(row, col, layer) > 0)  //this says: if the layer actually exists
+                                        if (fine_mass[layer] > 0)  //this says: if the layer actually exists
 
                                         {
-                                            double dd_bt_m = bioturbation_decay_depth_m * 2; // possible adjustments to second depth decay for bioturbation are possible here
-
-
                                             //double total_BT_depth_decay_index = 
                                             //    -1/dd_bt*(Math.Exp(-dd_bt*(z_toplayer - 0)) - Math.Exp(-dd_bt*(z_toplayer - z_toplayer))) +
                                             //    -1/dd_bt*(Math.Exp(-dd_bt*(total_soil_thickness_m - z_bottomlayer)) - Math.Exp(-dd_bt*(z_bottomlayer - z_bottomlayer)));                                    
 
 
-                                            double check_BT_dd = 0;
-
                                             //integration over the exponential decay function in JGR 2006 for the entire profile, and for the current layer.
                                             //then calculate the fraction of bioturbation that will happen in this layer, and multiply with total bioturbation in this cell
-                                            fine_layer_mass = total_layer_fine_earth_mass_kg(row, col, layer);
+                                            fine_layer_mass = fine_mass[layer];
 
                                             layer_bioturbation_kg = activity_fraction(bioturbation_decay_depth_m, total_soil_thickness_m, depth, depth + layerthickness_m[row, col, layer]) * local_bioturbation_kg;
                                             depth += layerthickness_m[row, col, layer] / 2;  ///ArT development needed
 
                                             double total_BT_depth_decay_index =
-                                                -1 / dd_bt_m * (Math.Exp(- (depth - 0)/ dd_bt_m) - 1) +  //AleG_june26 // upper part of the curve //Should this also be changed since dd_bt_m is now m instead of 1/m? AleG
-                                                -1 / dd_bt_m * (Math.Exp(-(total_soil_thickness_m - depth)/ dd_bt_m) - 1);  //AleG_june26 // lower part of the curve //Should this also be changed since dd_bt_m is now m instead of 1/m? AleG
+                                                -1 / dd_bt_m * (En[layer] - 1) +
+                                                -1 / dd_bt_m * (Ez[layer] * Etot - 1);
 
 
                                             otherdepth = 0; distance = 0;
@@ -655,13 +664,13 @@ namespace LORICA4
                                             //now look at all other layers and decide which one of them exchanges how much of that good stuff.
                                             //Here we include the source layer as wel, to prevent errors and inconsistencies with different layer thicknesses
                                             var mass_distances = new List<double>();
-                                            var depths = new List<double>();
-                                            var depthdecays = new List<double>();
                                             var P_fromto_list = new List<double>();
                                             var P_tofrom_list = new List<double>();
 
                                             otherdepth = 0; distance = 0;
                                             double layer_BT_depth_decay_index = 0;
+                                            double[] mixture_kg = new double[7];
+                                            double[,] texture_out_total = new double[n_texture_classes, 4];
                                             for (otherlayer = 0; otherlayer < max_soil_layers; otherlayer++)
                                             {
                                                 double z_topotherlayer = otherdepth;
@@ -669,27 +678,23 @@ namespace LORICA4
 
                                                 if (otherlayer < layer) // above the bioturbated layer
                                                 {
-                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(depth - z_topotherlayer) / dd_bt_m) - Math.Exp(-(depth - z_bottomotherlayer) / dd_bt_m));
+                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[otherlayer] * En[layer] - Ezb[otherlayer] * En[layer]);
 
                                                 }
                                                 if (otherlayer == layer) // if layer is the same layer. Can it be excluded here and in the calculations? It should be included in calculating the depth profiles
                                                 {
-                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(depth - z_topotherlayer) / dd_bt_m) - 1) +
-                                                    -1 / (Math.Exp(-dd_bt_m * (z_bottomotherlayer - depth) / dd_bt_m) - 1);
+                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[layer] * En[layer] - 1) +
+                                                    -1 / (Et[layer] - 1);
 
                                                 }
                                                 if (otherlayer > layer) // below the bioturbated layer
                                                 {
-                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(z_bottomotherlayer - depth) / dd_bt_m) - Math.Exp(-(z_topotherlayer - depth) / dd_bt_m));
+                                                    layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[layer] / Ezb[otherlayer] - Ez[layer] / Ez[otherlayer]);
                                                 }
 
                                                 otherdepth += layerthickness_m[row, col, otherlayer] / 2; // MM moved out of if-function, otherwise distance is not calculated correctly
-                                                if (total_layer_fine_earth_mass_kg(row, col, otherlayer) > 0 & layer != otherlayer)  //this says: if the other layer actually exists
+                                                if (fine_mass[otherlayer] > 0 & layer != otherlayer)  //this says: if the other layer actually exists
                                                 {
-                                                    depthdecays.Add(layer_BT_depth_decay_index / total_BT_depth_decay_index);
-                                                    depths.Add(otherdepth);
-
-                                                    check_BT_dd += layer_BT_depth_decay_index / total_BT_depth_decay_index;
                                                     distance = Math.Abs(otherdepth - depth);
 
 
@@ -705,7 +710,7 @@ namespace LORICA4
 
                                                     //weathered_mass_kg may be more than present in the other layer, the current layer, or both - in that case one or both of the layers will become mixtures of the original two layers
                                                     double fromlayertomixture_kg = 0, fromotherlayertomixture_kg = 0, totalmixturemass_kg = 0, massfromlayer = 0, massfromotherlayer = 0, dmass_l, dmass_ol;
-                                                    double[] mixture_kg = new double[7];
+                                                    Array.Clear(mixture_kg, 0, 7);
                                                     fromlayertomixture_kg = Math.Min(fine_layer_mass, (interlayer_bioturbation_kg / 2));
                                                     fromotherlayertomixture_kg = Math.Min(fine_otherlayer_mass, (interlayer_bioturbation_kg / 2));
                                                     // totalmixturemass_kg = fromlayertomixture_kg + fromotherlayertomixture_kg;
@@ -714,7 +719,6 @@ namespace LORICA4
                                                     {
                                                         //now add to mixture, and take from donors
                                                         double massin_l = 0, massin_ol = 0, prob_layer = 0, prob_otherlayer = 0, d_CN_l, d_CN_ol, cn_pool;
-                                                        double[,] texture_out_total = new double[n_texture_classes, 4];
                                                         // texture
                                                         for (int prop = 1; prop < 5; prop++)
                                                         {
@@ -959,16 +963,30 @@ namespace LORICA4
 
                                 total_mass_bioturbed_kg += local_bioturbation_kg;
 
+                                double[] fine_mass = new double[max_soil_layers];
+                                for (int kfm = 0; kfm < max_soil_layers; kfm++) { fine_mass[kfm] = total_layer_fine_earth_mass_kg(row, col, kfm); }
+                                // b2: factorized Exp tables, Exp(-(z-depth)/dd) = Exp(-z/dd)*Exp(depth/dd)  (ulp-level difference)
+                                double dd_bt_m = bioturbation_decay_depth_m * 2;
+                                double[] zc = new double[max_soil_layers + 1];
+                                zc[0] = 0;
+                                for (int k = 0; k < max_soil_layers; k++) { zc[k + 1] = zc[k] + layerthickness_m[row, col, k] / 2; }
+                                double[] Ez = new double[max_soil_layers + 1];   // Exp(+zc/dd)
+                                double[] En = new double[max_soil_layers + 1];   // Exp(-zc/dd); depth of layer l == zc[l]
+                                double[] Ezb = new double[max_soil_layers];      // Exp(+z_bottom/dd)
+                                double[] Et = new double[max_soil_layers];       // Exp(-thickness), self-pair term
+                                double[] E2n = new double[max_soil_layers + 1];  // Exp(-dd*zc)   (this copy's total-index formula)
+                                double[] E2p = new double[max_soil_layers + 1];  // Exp(+dd*zc)
+                                for (int k = 0; k <= max_soil_layers; k++) { Ez[k] = Math.Exp(zc[k] / dd_bt_m); En[k] = Math.Exp(-zc[k] / dd_bt_m); E2n[k] = Math.Exp(-dd_bt_m * zc[k]); E2p[k] = Math.Exp(dd_bt_m * zc[k]); }
+                                for (int k = 0; k < max_soil_layers; k++) { Ezb[k] = Math.Exp((zc[k] + layerthickness_m[row, col, k]) / dd_bt_m); Et[k] = Math.Exp(-layerthickness_m[row, col, k]); }
+                                double Etot = Math.Exp(-total_soil_thickness_m / dd_bt_m);
+                                double Etot2 = Math.Exp(-dd_bt_m * total_soil_thickness_m);
                                 depth = 0;
                                 for (layer = 0; layer < max_soil_layers; layer++)
                                 {
 
-                                    if (total_layer_fine_earth_mass_kg(row, col, layer) > 0)  //this says: if the layer actually exists
+                                    if (fine_mass[layer] > 0)  //this says: if the layer actually exists
 
                                     {
-                                        double dd_bt_m = bioturbation_decay_depth_m * 2; // possible adjustments to second depth decay for bioturbation are possible here
-
-
                                         //double total_BT_depth_decay_index = 
                                         //    -1/dd_bt*(Math.Exp(-dd_bt*(z_toplayer - 0)) - Math.Exp(-dd_bt*(z_toplayer - z_toplayer))) +
                                         //    -1/dd_bt*(Math.Exp(-dd_bt*(total_soil_thickness_m - z_bottomlayer)) - Math.Exp(-dd_bt*(z_bottomlayer - z_bottomlayer)));                                    
@@ -978,14 +996,14 @@ namespace LORICA4
 
                                         //integration over the exponential decay function in JGR 2006 for the entire profile, and for the current layer.
                                         //then calculate the fraction of bioturbation that will happen in this layer, and multiply with total bioturbation in this cell
-                                        fine_layer_mass = total_layer_fine_earth_mass_kg(row, col, layer);
+                                        fine_layer_mass = fine_mass[layer];
 
                                         layer_bioturbation_kg = activity_fraction(bioturbation_decay_depth_m, total_soil_thickness_m, depth, depth + layerthickness_m[row, col, layer]) * local_bioturbation_kg;
                                         depth += layerthickness_m[row, col, layer] / 2;  ///ArT development needed
 
                                         double total_BT_depth_decay_index =
-                                            -1 / dd_bt_m * (Math.Exp(-dd_bt_m * (depth - 0)) - 1) + // upper part of the curve //Should this also be changed since dd_bt_m is now m instead of 1/m? AleG
-                                            -1 / dd_bt_m * (Math.Exp(-dd_bt_m * (total_soil_thickness_m - depth)) - 1); // lower part of the curve //Should this also be changed since dd_bt_m is now m instead of 1/m? AleG
+                                            -1 / dd_bt_m * (E2n[layer] - 1) +
+                                            -1 / dd_bt_m * (Etot2 * E2p[layer] - 1);
 
 
                                         otherdepth = 0; distance = 0;
@@ -1003,6 +1021,8 @@ namespace LORICA4
 
                                         otherdepth = 0; distance = 0;
                                         double layer_BT_depth_decay_index = 0;
+                                        double[] mixture_kg = new double[7];
+                                        double[,] texture_out_total = new double[n_texture_classes, 4];
                                         for (otherlayer = 0; otherlayer < max_soil_layers; otherlayer++)
                                         {
                                             double z_topotherlayer = otherdepth;
@@ -1010,22 +1030,22 @@ namespace LORICA4
 
                                             if (otherlayer < layer) // above the bioturbated layer
                                             {
-                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(depth - z_topotherlayer) / dd_bt_m) - Math.Exp(-(depth - z_bottomotherlayer) / dd_bt_m));
+                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[otherlayer] * En[layer] - Ezb[otherlayer] * En[layer]);
 
                                             }
                                             if (otherlayer == layer) // if layer is the same layer. Can it be excluded here and in the calculations? It should be included in calculating the depth profiles
                                             {
-                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(depth - z_topotherlayer) / dd_bt_m) - 1) +
-                                                -1 / (Math.Exp(-dd_bt_m * (z_bottomotherlayer - depth) / dd_bt_m) - 1);
+                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[layer] * En[layer] - 1) +
+                                                -1 / (Et[layer] - 1);
 
                                             }
                                             if (otherlayer > layer) // below the bioturbated layer
                                             {
-                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Math.Exp(-(z_bottomotherlayer - depth) / dd_bt_m) - Math.Exp(-(z_topotherlayer - depth) / dd_bt_m));
+                                                layer_BT_depth_decay_index = -1 / dd_bt_m * (Ez[layer] / Ezb[otherlayer] - Ez[layer] / Ez[otherlayer]);
                                             }
 
                                             otherdepth += layerthickness_m[row, col, otherlayer] / 2; // MM moved out of if-function, otherwise distance is not calculated correctly
-                                            if (total_layer_fine_earth_mass_kg(row, col, otherlayer) > 0 & layer != otherlayer)  //this says: if the other layer actually exists
+                                            if (fine_mass[otherlayer] > 0 & layer != otherlayer)  //this says: if the other layer actually exists
                                             {
                                                 depthdecays.Add(layer_BT_depth_decay_index / total_BT_depth_decay_index);
                                                 depths.Add(otherdepth);
@@ -1046,7 +1066,7 @@ namespace LORICA4
 
                                                 //weathered_mass_kg may be more than present in the other layer, the current layer, or both - in that case one or both of the layers will become mixtures of the original two layers
                                                 double fromlayertomixture_kg = 0, fromotherlayertomixture_kg = 0, totalmixturemass_kg = 0, massfromlayer = 0, massfromotherlayer = 0, dmass_l, dmass_ol;
-                                                double[] mixture_kg = new double[7];
+                                                    Array.Clear(mixture_kg, 0, 7);
                                                 fromlayertomixture_kg = Math.Min(fine_layer_mass, (interlayer_bioturbation_kg / 2));
                                                 fromotherlayertomixture_kg = Math.Min(fine_otherlayer_mass, (interlayer_bioturbation_kg / 2));
                                                 // totalmixturemass_kg = fromlayertomixture_kg + fromotherlayertomixture_kg;
@@ -1055,7 +1075,6 @@ namespace LORICA4
                                                 {
                                                     //now add to mixture, and take from donors
                                                     double massin_l = 0, massin_ol = 0, prob_layer = 0, prob_otherlayer = 0, d_CN_l, d_CN_ol, cn_pool;
-                                                    double[,] texture_out_total = new double[n_texture_classes, 4];
                                                     // texture
                                                     for (int prop = 1; prop < 5; prop++)
                                                     {
