@@ -595,7 +595,6 @@ namespace LORICA4
 
         void update_depression(int number)   //updates depressions when the erosion/deposition process has reached them to include cells that have been eroded to below lakelevel
         {
-            bool ck_Checked = only_waterflow_checkbox.Checked;
             /*  a.	First estimate of required sediment is fillheight  dtm for all lake cells. Test whether dz_ero_m and dz_sed_m for these cells are zero (they should be).
                 b.	Starting from every lake cell, look for cells around it that are not part of the lake and had dtm above lakelevel.
                     	For such a cell, look around it for all lake-neighbours and determine the one that would yield the lowest fillheight. 
