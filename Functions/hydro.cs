@@ -14,6 +14,7 @@ namespace LORICA4
         int[] Tavgy = new int[365], Tminy = new int[365], Tmaxy = new int[365], Dy = new int[365];
         // int[] D_all = new int[123], Dy = new int[365];
         double[,,] OFy_m, Ks_md, water_balance_m, Ra_rcm;
+        int[] receiver_dir, receiver_count;   // flat per-cell active flow-receiver lists: dir stored at (row*nc+col)*8 + k, count at row*nc+col
         double[,] Iy, Ks_topsoil_m_h, pond_d, pond_y, outflow_y, stagdepth, waterfactor, total_outflow_y, ETay, ET0y;
         int[] month = new int[12] { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
         int[] monthcum = new int[12] { 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365 };

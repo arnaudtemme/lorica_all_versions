@@ -554,53 +554,55 @@ namespace LORICA4
 
                     // 3: Determine fraction of water flowing to lower neighbour
                     water_out = 0;
+                    int cellidx = row * nc + col;
+                    int nrec = 0;
                     for (int dir2 = 1; dir2 < 9; dir2++)
                     {
-                        water_out += OFy_m[row, col, dir2];
+                        if (OFy_m[row, col, dir2] > 0)
+                        {
+                            receiver_dir[cellidx * 8 + nrec] = dir2;
+                            nrec++;
+                            water_out += OFy_m[row, col, dir2];
+                        }
                         //if (col == 12 && dir2 == 1) { Debugger.Break(); }
                         // if (t == 1) { Debugger.Break(); }
                     }
+                    receiver_count[cellidx] = nrec;
                     double fracsum = 0;
 
                     if (water_out > 0)
                     {
                         // Debug.WriteLine("Overland flow in col {0}", col);
-                        dir = 0;
-                        for (i = (-1); i <= 1; i++)
+                        for (int k = 0; k < receiver_count[cellidx]; k++)
                         {
-                            for (j = (-1); j <= 1; j++)
+                            dir = receiver_dir[cellidx * 8 + k];
+                            i = (dir - 1) / 3 - 1;   // inverse of the original i/j loop order: dir 1..8 -> (i,j) in {-1,0,1}^2 \ {(0,0)}
+                            j = (dir - 1) % 3 - 1;
+
+                            dh = 0; fraction = 0; transport_capacity_kg = 0;
+
+                            if (((row + i) >= 0) && ((row + i) < nr) && ((col + j) >= 0) && ((col + j) < nc))
                             {
-                                if (!((i == 0) && (j == 0))) { dir++; }
-
-                                dh = 0; fraction = 0; transport_capacity_kg = 0;
-
-                                if (((row + i) >= 0) && ((row + i) < nr) && ((col + j) >= 0) && ((col + j) < nc) && !((i == 0) && (j == 0)))
+                                if (dtm[row + i, col + j] != nodata_value)
                                 {
-                                    if (dtm[row + i, col + j] != nodata_value)
+                                    dh = dtm[row, col] - dtm[row + i, col + j];
+                                    d_x = dx;
+
+                                    if (dh > 0)
                                     {
-                                        // Debug.WriteLine("row = {0}, col = {1}, dir = {2}, i = {3}, j = {4}",row,col,dir,i,j);
-                                        dh = dtm[row, col] - dtm[row + i, col + j];
-                                        //Debug.WriteLine("Source: {0}, sink: {1}", dtm[row, col], dtm[row + i, col + j]);
-                                        d_x = dx;
-                                        //if (col + j == 0) { Debugger.Break(); }
+                                        if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
+                                        dh /= d_x;
 
-                                        if (dh > 0)
-                                        {
-                                            if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
-                                            dh /= d_x;
+                                        fraction = OFy_m[row, col, dir] / water_out;
 
-                                            fraction = OFy_m[row, col, dir] / water_out;
+                                        flow_between_cells_m3_per_m = OFy_m[row, col, dir] * dx * dx / dx; //
 
-                                            flow_between_cells_m3_per_m = OFy_m[row, col, dir] * dx * dx / dx; // 
-
-                                            //Debug.WriteLine("WE4");
-                                            calculate_sediment_dynamics(row, col, i, j, flow_between_cells_m3_per_m, fraction, fracsum);
-                                            fracsum += fraction;
-                                        } // end dh > 0
-                                    } // end dtm!=nodata_value
-                                }
-                            } // end j
-                        } // end i
+                                        calculate_sediment_dynamics(row, col, i, j, flow_between_cells_m3_per_m, fraction, fracsum);
+                                        fracsum += fraction;
+                                    } // end dh > 0
+                                } // end dtm!=nodata_value
+                            }
+                        }
                         if (fracsum < 0.9999 & !search_nodataneighbour(row, col))
                         {
                             Debug.WriteLine("fracsum = " + fracsum);

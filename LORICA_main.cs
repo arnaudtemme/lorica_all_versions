@@ -6092,6 +6092,8 @@ namespace LORICA4
                 if (check_time_evap.Checked == false) {  evapotranspiration = new double[nr, nc];} //AleG_neww
                 if (check_time_infil.Checked == false) { infil = new double[nr, nc]; }
                 rain_m = new double[nr, nc];//AleG_neww
+                receiver_dir = new int[nr * nc * 8];   // active flow receivers per cell (8 directions max)
+                receiver_count = new int[nr * nc];
                 
                 veg = new double[nr, nc];
                 // categorical grids
