@@ -4697,7 +4697,7 @@ namespace LORICA4
                             if (rockweath_method == 1)
                                 bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m/weath_k1_m);
                             if (rockweath_method == 2 && daily_water.Checked)
-                                bedrock_weathering_m[row, col] = P0 * - ((Iy[row, col] - Imin) / (Imax - Imin)) / weath_k1_m;
+                                bedrock_weathering_m[row, col] = P0 * ((Iy[row, col] - Imin) / (Imax - Imin)) * Math.Exp(-weatheringdepth_m/ weath_k1_m);
                             if (rockweath_method == 3)
                                 bedrock_weathering_m[row, col] = P0 * Math.Exp(-weatheringdepth_m/weath_k1_m);
 
@@ -4741,7 +4741,7 @@ namespace LORICA4
                         if (rockweath_method == 1)
                             bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m / weath_k1_m);
                         if (rockweath_method == 2 && daily_water.Checked)
-                            bedrock_weathering_m[row, col] = P0 * (Iy[row, col] - Imin) / (Imax - Imin) / weath_k1_m;
+                            bedrock_weathering_m[row, col] = P0 * ((Iy[row, col] - Imin) / (Imax - Imin)) * Math.Exp(-weatheringdepth_m / weath_k1_m);
                         if (rockweath_method == 3)
                             bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m / weath_k1_m);
 

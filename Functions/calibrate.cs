@@ -823,7 +823,7 @@ namespace LORICA4
             double entire_domain_error = (normal_OM_error + normal_coarse_error + normal_sand_error + normal_silt_error + normal_clay_error) / 5;
             /*using (StreamWriter sw = new StreamWriter(globalfile, true))
             {
-                sw.Write(run_number + "," + all_locations_error + "," + entire_domain_error + "," + (all_locations_error + entire_domain_error) / 2 + "," + totaldepth_error / observations.GetLength(0) + "," + advection_erodibility + "," + potential_creep_kg + "," + P0 + "," + k1 + "," + k2);
+                sw.Write(run_number + "," + all_locations_error + "," + entire_domain_error + "," + (all_locations_error + entire_domain_error) / 2 + "," + totaldepth_error / observations.GetLength(0) + "," + advection_erodibility + "," + potential_creep_kg_m2_y + "," + P0 + "," + weath_k1_m + "," + weath_k2_m);
                 sw.Write("\r\n");
                 sw.Close();
             }
