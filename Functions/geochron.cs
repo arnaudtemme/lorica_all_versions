@@ -125,8 +125,10 @@ namespace LORICA4
 
             int ages_before = ages_from.Sum() + ages_to.Sum();
 
-            if (P_fromto < 0.000000001) { P_fromto = 0; }
-            if (P_tofrom < 0.000000001) { P_tofrom = 0; }
+            if (Double.IsNaN(P_fromto) | P_fromto < 0.000000001) { P_fromto = 0; }
+            if (Double.IsNaN(P_fromto) | P_fromto > 1) { P_fromto = 1; } // probabilities are capped at 1; Inf would overflow Convert.ToInt32 below
+            if (Double.IsNaN(P_tofrom) | P_tofrom < 0.000000001) { P_tofrom = 0; }
+            if (Double.IsNaN(P_tofrom) | P_tofrom > 1) { P_tofrom = 1; }
 
             // calculate probability of moving
             P_transfer = 0;

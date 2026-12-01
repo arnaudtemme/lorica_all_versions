@@ -929,8 +929,16 @@ namespace LORICA4
                 {
                     for (col = 0; col < nc; col++)
                     {
-                        sw.Write("{0:F6}", output[row, col]);
-                        sw.Write(" ");
+                        if (dtm[row, col] != nodata_value)
+                        {
+                            sw.Write("{0:F6}", output[row, col]);
+                            sw.Write(" ");
+                        }
+                        else
+                        {
+                            sw.Write("{0:F6}", nodata_value);
+                            sw.Write(" ");
+                        }
 
                     }
                     sw.Write("\r\n");
@@ -967,10 +975,21 @@ namespace LORICA4
                 {
                     for (col = 0; col < nc; col++)
                     {
-                        for (int dir = 0; dir < 9; dir++)
+                        if (dtm[row, col] != nodata_value)
                         {
-                            sw.Write(OFy_m[row, col, dir]);
-                            sw.Write(" ");
+                            for (int dir = 0; dir < 9; dir++)
+                            {
+                                sw.Write(OFy_m[row, col, dir]);
+                                sw.Write(" ");
+                            }
+                        }
+                        else
+                        {
+                            for (int dir = 0; dir < 9; dir++)
+                            {
+                                sw.Write(nodata_value);
+                                sw.Write(" ");
+                            }
                         }
                         sw.Write("\r\n");
                     }
@@ -1102,7 +1121,8 @@ namespace LORICA4
                         {
                             for (col = 0; col < nc; col++)// WVG the number of columns is equal to nc
                             {
-                                sw.WriteLine(output[row_or_col, col]);
+                                if (dtm[row_or_col, col] != nodata_value) { sw.WriteLine(output[row_or_col, col]); }
+                                else { sw.WriteLine(nodata_value); }
                             }
                         }
                         catch { Debug.WriteLine("out_profile: error "); }
@@ -1113,7 +1133,8 @@ namespace LORICA4
                         {
                             for (row = 0; row < nr; row++)// WVG the number of columns is equal to nc
                             {
-                                sw.WriteLine(output[row, row_or_col]);
+                                if (dtm[row, row_or_col] != nodata_value) { sw.WriteLine(output[row, row_or_col]); }
+                                else { sw.WriteLine(nodata_value); }
                             }
                         }
                         catch { Debug.WriteLine("out_profile: error "); }

@@ -124,14 +124,32 @@ namespace LORICA4
             return (NA_count);
         }
 
-        void calculate_sediment_dynamics(int row_sd, int col_sd, int i_sd, int j_sd, double waterflow_m3_per_m, double flowfraction, double sum_of_fractions)
+        // Per-cell erosion protection factors, computed once per cell instead of once per flow direction.
+        // aridity_vegetation uses the row/col fields on purpose: that is what the original in-loop code read.
+        void precalc_cell_erosion_factors(int row_c, int col_c, out double bd0_dx2, out double exp_rock_protection, out double exp_bio_protection, out double exp_bio_veg_protection, out double exp_litter_protection)
+        {
+            bd0_dx2 = bulkdensity[row_c, col_c, 0] * dx * dx;
+            double rock_fraction = texture_kg[row_c, col_c, 0, 0] / (texture_kg[row_c, col_c, 0, 0] + texture_kg[row_c, col_c, 0, 1] + texture_kg[row_c, col_c, 0, 2] + texture_kg[row_c, col_c, 0, 3] + texture_kg[row_c, col_c, 0, 4]);
+            exp_rock_protection = Math.Exp(-rock_protection_constant * rock_fraction);
+            exp_bio_protection = Math.Exp(-bio_protection_constant);
+            double vegetation_cover_fraction;
+            if (aridity_vegetation[row, col] >= 1) { vegetation_cover_fraction = 1; }
+            else { vegetation_cover_fraction = aridity_vegetation[row, col]; }
+            exp_bio_veg_protection = Math.Exp(-bio_protection_constant * vegetation_cover_fraction);
+            // MvdM litter fraction: total litter as fraction of a characteristic protection mass in the top layer
+            double litter_characteristic_protection_mass_kg = 0.9 * dx * dx; // 0.9 kg/m2 based on the maximum litter content in the model results
+            double litter_protection_fraction = (litter_kg[row_c, col_c, 0] + litter_kg[row_c, col_c, 1]) / litter_characteristic_protection_mass_kg;
+            exp_litter_protection = Math.Exp(-litter_protection_fraction);
+        }
+
+        void calculate_sediment_dynamics(int row_sd, int col_sd, int i_sd, int j_sd, double waterflow_m3_per_m, double flowfraction, double sum_of_fractions, double bd0_dx2, double exp_rock_protection, double exp_bio_protection, double exp_bio_veg_protection, double exp_litter_protection)
         {
             int size;
-            double total_sediment_in_transport_kg, mass_to_be_eroded, rock_fraction, vegetation_cover_fraction, selectivity_fraction, potential_transported_amount_kg, frac_eroded, frac_deposited;
+            double total_sediment_in_transport_kg, mass_to_be_eroded, selectivity_fraction, potential_transported_amount_kg, frac_eroded, frac_deposited;
             double[] total_mass_eroded, total_mass_deposited_kg;
             total_mass_eroded = new double[7] { 0, 0, 0, 0, 0, 0, 0 };
             total_mass_deposited_kg = new double[7] { 0, 0, 0, 0, 0, 0, 0 };
-            transport_capacity_kg = erodibility_value_m * (bulkdensity[row_sd, col_sd, 0] * dx * dx) * (Math.Pow(waterflow_m3_per_m, m) * Math.Pow(dh, n)); // in a departure from literature, the erosion threshold is only evaluated if erosion actually occurs //AleG
+            transport_capacity_kg = erodibility_value_m * bd0_dx2 * (Math.Pow(waterflow_m3_per_m, m) * Math.Pow(dh, n)); // in a departure from literature, the erosion threshold is only evaluated if erosion actually occurs //AleG
             if (transport_capacity_kg < 0)
             {
                 transport_capacity_kg = 0;
@@ -156,7 +174,7 @@ namespace LORICA4
                 old_SOM_in_transport_kg[row_sd + i_sd, col_sd + j_sd] += flowfraction * old_SOM_in_transport_kg[row_sd, col_sd];  //all in kg
                 young_SOM_in_transport_kg[row_sd + i_sd, col_sd + j_sd] += flowfraction * young_SOM_in_transport_kg[row_sd, col_sd];  //all in kg
 
-                if (CN_checkbox.Checked)
+                if (ero_ck_CN)
                 {
                     // add fraction of all CNs to the receiving cell
                     for (int i_cn = 0; i_cn < n_cosmo; i_cn++)
@@ -164,7 +182,7 @@ namespace LORICA4
                         CN_in_transport[row_sd + i_sd, col_sd + j_sd, i_cn] += CN_in_transport[row_sd, col_sd, i_cn] * flowfraction;
                     }
                 }
-                if (OSL_checkbox.Checked)
+                if (ero_ck_OSL)
                 {
                     transport_ero_sed_OSL_by_WE(row_sd, col_sd, i_sd, j_sd, sum_of_fractions, flowfraction, 0, 0, 0);
                 }
@@ -177,40 +195,24 @@ namespace LORICA4
                 if ((transport_capacity_kg - total_sediment_in_transport_kg) > erosion_threshold_kg)
                 {
                     //first, calculate how much we are going to erode. Not as much as we want to if the soil is protected by rocks or plants
-                    rock_fraction = texture_kg[row_sd, col_sd, 0, 0] / (texture_kg[row_sd, col_sd, 0, 0] + texture_kg[row_sd, col_sd, 0, 1] + texture_kg[row_sd, col_sd, 0, 2] + texture_kg[row_sd, col_sd, 0, 3] + texture_kg[row_sd, col_sd, 0, 4]);
-                    if (version_lux_checkbox.Checked == false)
+                    if (ero_ck_version_lux == false)
                     {
                         mass_to_be_eroded = (transport_capacity_kg - total_sediment_in_transport_kg)
-                        * Math.Exp(-rock_protection_constant * rock_fraction)
-                        * Math.Exp(-bio_protection_constant);
+                        * exp_rock_protection
+                        * exp_bio_protection;
                     }
                     else
                     {  //for Luxemburg version, here we additially protect soil from erosion by its cover of 'bad' organic matter as litter (i.e. in top layer)
-
-                        // MvdM litter fraction is determined by the total amount of litter as fraction of the mineral soil in the top layer. This might be changed, because mineral content is variable and indepent of litter quantity
-                        //XIA change this number to 0.25 as well. For creep and no creep
-                        double litter_characteristic_protection_mass_kg_m2 = 0.9; // based on the maximum litter content in the model results
-                        double litter_characteristic_protection_mass_kg = litter_characteristic_protection_mass_kg_m2 * dx * dx;
-                        double litter_protection_fraction = (litter_kg[row_sd, col_sd, 0] + litter_kg[row_sd, col_sd, 1]) / litter_characteristic_protection_mass_kg;
-                        // double litter_fraction = (litter_kg[row, col, 0] + litter_kg[row, col, 0]) / (litter_kg[row, col, 0] + litter_kg[row, col, 0] + total_layer_mass(row, col, 0));
-
-                        //double litter_fraction = (old_SOM_kg[row, col, 0] + young_SOM_kg[row, col, 0]) / total_layer_mass(row, col, 0);
-                        //LUX Xia you have to set this parameter here in the code. Value between 0-1.
-                        // double litter_protection_constant = 0.5;
-
                         mass_to_be_eroded = (transport_capacity_kg - total_sediment_in_transport_kg)
-                        * Math.Exp(-rock_protection_constant * rock_fraction)
-                        * Math.Exp(-bio_protection_constant)
-                        * Math.Exp(-litter_protection_fraction);
+                        * exp_rock_protection
+                        * exp_bio_protection
+                        * exp_litter_protection;
                     }
-                    if (daily_water.Checked)
+                    if (ero_ck_daily_water)
                     {
-                        if (aridity_vegetation[row, col] >= 1) { vegetation_cover_fraction = 1; }
-                        else { vegetation_cover_fraction = aridity_vegetation[row, col]; }
                         mass_to_be_eroded = (transport_capacity_kg - total_sediment_in_transport_kg)
-                            * Math.Exp(-rock_protection_constant * rock_fraction)
-                            * Math.Exp(-bio_protection_constant
-                            * vegetation_cover_fraction);
+                            * exp_rock_protection
+                            * exp_bio_veg_protection;
                     }
 
                     // second, calculate how the mass to be eroded is taken from the different size fractions: selectivity
@@ -218,16 +220,18 @@ namespace LORICA4
 
                     double constant_b1 = 0.5 * Math.Exp(constant_selective_transcap * transport_capacity_kg);
                     double sum_diameter_power = 0;
+                    double[] inv_diameter_power = new double[5];
                     for (size = 0; size < 5; size++)
                     {
-                        sum_diameter_power += 1 / Math.Pow(upper_particle_size[size], constant_b1);
+                        inv_diameter_power[size] = 1 / Math.Pow(upper_particle_size[size], constant_b1);
+                        sum_diameter_power += inv_diameter_power[size];
                     }
                     double clayeroded_0_kg = 0, claypresent_0_kg = 0, clayeroded_1_kg = 0, claypresent_1_kg = 0;
                     double silteroded_0_kg = 0, siltpresent_0_kg = 0, silteroded_1_kg = 0, siltpresent_1_kg = 0;
                     double sanderoded_0_kg = 0, sandpresent_0_kg = 0, sanderoded_1_kg = 0, sandpresent_1_kg = 0;
                     for (size = 0; size < 5; size++)
                     {
-                        selectivity_fraction = (1 / Math.Pow(upper_particle_size[size], constant_b1)) / sum_diameter_power;    // unit [-]
+                        selectivity_fraction = inv_diameter_power[size] / sum_diameter_power;    // unit [-]
                         if (texture_kg[row_sd, col_sd, 0, size] >= selectivity_fraction * mass_to_be_eroded)
                         {    // typical situation
                             if (size == 1)
@@ -346,12 +350,12 @@ namespace LORICA4
                     old_SOM_kg[row_sd, col_sd, 1] *= 1 - clayerodedfraction_1;
                     young_SOM_kg[row_sd, col_sd, 1] *= 1 - clayerodedfraction_1;
 
-                    if (OSL_checkbox.Checked)
+                    if (ero_ck_OSL)
                     {
                         transport_ero_sed_OSL_by_WE(row_sd, col_sd, i_sd, j_sd, sum_of_fractions, flowfraction, sanderodedfraction_0, sanderodedfraction_1, 0);
                     }
 
-                    if (CN_checkbox.Checked)
+                    if (ero_ck_CN)
                     {
                         for (int i_cn = 0; i_cn < n_cosmo; i_cn++)
                         {
@@ -384,12 +388,12 @@ namespace LORICA4
                 old_SOM_in_transport_kg[row_sd + i_sd, col_sd + j_sd] += flowfraction * old_SOM_in_transport_kg[row_sd, col_sd];  //all in kg
                 young_SOM_in_transport_kg[row_sd + i_sd, col_sd + j_sd] += flowfraction * young_SOM_in_transport_kg[row_sd, col_sd];  //all in kg
 
-                if (OSL_checkbox.Checked)
+                if (ero_ck_OSL)
                 {
                     transport_ero_sed_OSL_by_WE(row_sd, col_sd, i_sd, j_sd, sum_of_fractions, flowfraction, 0, 0, 0);
                 }
 
-                if (CN_checkbox.Checked)
+                if (ero_ck_CN)
                 {
                     for (int i_cn = 0; i_cn < n_cosmo; i_cn++)
                     {
@@ -406,11 +410,11 @@ namespace LORICA4
                 double sum_diameter_power = 0, clay_deposited = 0, clay_transported = 0, clay_in_transport = 0, sand_deposited = 0, sand_in_transport = 0, silt_deposited = 0, silt_in_transport = 0;
                 for (size = 0; size < 5; size++)
                 {
-                    sum_diameter_power += 1 / Math.Pow(upper_particle_size[size], 0.5);
+                    sum_diameter_power += inv_sqrt_upper_particle_size[size];
                 }
                 for (size = 0; size < 5; size++)
                 {
-                    selectivity_fraction = (1 / Math.Pow(upper_particle_size[size], 0.5)) / sum_diameter_power;    // unit [-]
+                    selectivity_fraction = inv_sqrt_upper_particle_size[size] / sum_diameter_power;    // unit [-]
                     potential_transported_amount_kg = selectivity_fraction * transport_capacity_kg;                      // unit [kg]
                     if (potential_transported_amount_kg < sediment_in_transport_kg[row_sd, col_sd, size] * flowfraction)
                     {
@@ -458,12 +462,12 @@ namespace LORICA4
                 old_SOM_in_transport_kg[row_sd + i_sd, col_sd + j_sd] += flowfraction * old_SOM_in_transport_kg[row_sd, col_sd] * (1 - clay_deposited_fraction);
 
                 // Now geochronology
-                if (OSL_checkbox.Checked)
+                if (ero_ck_OSL)
                 {
                     transport_ero_sed_OSL_by_WE(row_sd, col_sd, i_sd, j_sd, sum_of_fractions, flowfraction, 0, 0, sand_deposited_fraction); // layer 0
                 }
 
-                if (CN_checkbox.Checked)
+                if (ero_ck_CN)
                 {
                     for (int i_cn = 0; i_cn < n_cosmo; i_cn++)
                     {
@@ -485,6 +489,10 @@ namespace LORICA4
             bool ck_OSL_checkbox = OSL_checkbox.Checked;
             bool ck_Proglacial_checkbox = Proglacial_checkbox.Checked;
             bool ck_only_waterflow_checkbox = only_waterflow_checkbox.Checked;
+            ero_ck_version_lux = version_lux_checkbox.Checked;
+            ero_ck_daily_water = daily_water.Checked;
+            ero_ck_CN = CN_checkbox.Checked;
+            ero_ck_OSL = OSL_checkbox.Checked;
             if (NA_in_map(dtm) > 0 | NA_in_map(soildepth_m) > 0)
             {
                 Debug.WriteLine("we1");
@@ -554,6 +562,9 @@ namespace LORICA4
 
                     row = row_index[runner]; col = col_index[runner];
 
+                    double bd0_dx2, exp_rock_protection, exp_bio_protection, exp_bio_veg_protection, exp_litter_protection;
+                    precalc_cell_erosion_factors(row, col, out bd0_dx2, out exp_rock_protection, out exp_bio_protection, out exp_bio_veg_protection, out exp_litter_protection);
+
                     //Debug.WriteLine("WE3");
 
                     // 3: Determine fraction of water flowing to lower neighbour
@@ -598,7 +609,7 @@ namespace LORICA4
                                             flow_between_cells_m3_per_m = OFy_m[row, col, dir] * dx * dx / dx; // 
 
                                             //Debug.WriteLine("WE4");
-                                            calculate_sediment_dynamics(row, col, i, j, flow_between_cells_m3_per_m, fraction, fracsum);
+                                            calculate_sediment_dynamics(row, col, i, j, flow_between_cells_m3_per_m, fraction, fracsum, bd0_dx2, exp_rock_protection, exp_bio_protection, exp_bio_veg_protection, exp_litter_protection);
                                             fracsum += fraction;
                                         } // end dh > 0
                                     } // end dtm!=nodata_value
@@ -772,6 +783,10 @@ namespace LORICA4
             bool ck_CN_checkbox = CN_checkbox.Checked;
             bool ck_OSL_checkbox = OSL_checkbox.Checked;
             bool ck_Proglacial_checkbox = Proglacial_checkbox.Checked;
+            ero_ck_version_lux = version_lux_checkbox.Checked;
+            ero_ck_daily_water = daily_water.Checked;
+            ero_ck_CN = CN_checkbox.Checked;
+            ero_ck_OSL = OSL_checkbox.Checked;
             bool ck_check_time_evap = check_time_evap.Checked;
             bool ck_check_time_infil = check_time_infil.Checked;
             bool ck_only_waterflow_checkbox = only_waterflow_checkbox.Checked;
@@ -1042,6 +1057,8 @@ namespace LORICA4
                 {
 
                     int row = row_index[runner]; int col = col_index[runner];
+                    double bd0_dx2, exp_rock_protection, exp_bio_protection, exp_bio_veg_protection, exp_litter_protection;
+                    precalc_cell_erosion_factors(row, col, out bd0_dx2, out exp_rock_protection, out exp_bio_protection, out exp_bio_veg_protection, out exp_litter_protection);
                     // if(row==50 & col == 99) { Debugger.Break(); }
                     //Debug.WriteLine(runner + " " + row + "  " + col + " nr " + nr + " nc " + nc + " nr*nc " + nr * nc + " data cells " + number_of_data_cells);
                     if (t == 1 && row == 24 && col == 81) { diagnostic_mode = 1; }
@@ -1295,7 +1312,7 @@ namespace LORICA4
                                                     {
                                                         if (glacier_cell[row, col] != 1)  // or use age_rast_yr[row, col] == some_glacier_condition
                                                         {
-                                                            calculate_sediment_dynamics(row, col, i, j, flow_between_cells_m3_per_m, fraction, sum_frac_OSL);
+                                                            calculate_sediment_dynamics(row, col, i, j, flow_between_cells_m3_per_m, fraction, sum_frac_OSL, bd0_dx2, exp_rock_protection, exp_bio_protection, exp_bio_veg_protection, exp_litter_protection);
                                                         }
 
                                                     }
@@ -1303,7 +1320,7 @@ namespace LORICA4
                                                     {
                                                         if (ck_only_waterflow_checkbox == false)
                                                         {
-                                                            calculate_sediment_dynamics(row, col, i, j, flow_between_cells_m3_per_m, fraction, sum_frac_OSL);
+                                                            calculate_sediment_dynamics(row, col, i, j, flow_between_cells_m3_per_m, fraction, sum_frac_OSL, bd0_dx2, exp_rock_protection, exp_bio_protection, exp_bio_veg_protection, exp_litter_protection);
 
                                                         } // end if else : also erosion and deposition considered
                                                     }

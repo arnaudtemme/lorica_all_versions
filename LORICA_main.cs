@@ -901,6 +901,7 @@ namespace LORICA4
         number_soil_coarser_than;
 
         // Water erosion and deposition parameters
+        bool ero_ck_version_lux, ero_ck_daily_water, ero_ck_CN, ero_ck_OSL; // cached checkbox states for the per-direction sediment loop
         double
         advection_erodibility,
         erodibility_value_m, //AleG
@@ -954,6 +955,7 @@ namespace LORICA4
         //Soil physical weathering parameters
         double physical_weathering_constant, weathered_mass_kg, phys_weath_decay_depth_m, Ctwo;
         double[] upper_particle_size = new double[5];
+        double[] inv_sqrt_upper_particle_size = new double[5]; // 1/sqrt(upper_particle_size), precomputed once per run
 
         //Soil chemical weathering parameters
         double chemical_weathering_constant, chem_weath_decay_depth_m, Cfour, Cfive, Csix, neoform_constant;

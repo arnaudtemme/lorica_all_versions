@@ -842,6 +842,7 @@ namespace LORICA4
             upper_particle_size[2] = Convert.ToDouble(soildata.upper_particle_silt_textbox.Text);
             upper_particle_size[3] = Convert.ToDouble(soildata.upper_particle_clay_textbox.Text);
             upper_particle_size[4] = Convert.ToDouble(soildata.upper_particle_fine_clay_textbox.Text);
+            for (int s_ps = 0; s_ps < 5; s_ps++) { inv_sqrt_upper_particle_size[s_ps] = 1 / Math.Pow(upper_particle_size[s_ps], 0.5); }
             //calculate bulk density so that we know how much kg of material goes into a layer.  //ART this will go wrong when there are different textures in different locations, but is faster up until that time.
             double coarsefrac = Convert.ToDouble(soildata.coarsebox.Text) / 100;
             double sandfrac = Convert.ToDouble(soildata.sandbox.Text) / 100;
@@ -1009,6 +1010,7 @@ namespace LORICA4
             upper_particle_size[2] = Convert.ToDouble(soildata.upper_particle_silt_textbox.Text);
             upper_particle_size[3] = Convert.ToDouble(soildata.upper_particle_clay_textbox.Text);
             upper_particle_size[4] = Convert.ToDouble(soildata.upper_particle_fine_clay_textbox.Text);
+            for (int s_ps = 0; s_ps < 5; s_ps++) { inv_sqrt_upper_particle_size[s_ps] = 1 / Math.Pow(upper_particle_size[s_ps], 0.5); }
             //calculate bulk density so that we know how much kg of material goes into a layer.  //ART this will go wrong when there are different textures in different locations, but is faster up until that time.
             double coarsefrac = Convert.ToDouble(soildata.coarsebox.Text) / 100;
             double sandfrac = Convert.ToDouble(soildata.sandbox.Text) / 100;

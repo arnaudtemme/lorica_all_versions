@@ -17,7 +17,7 @@ namespace LORICA4
             {
                 return 0.0;  // Return a reasonable default for small soil depths
             }
-            double activity_fraction = (Math.Exp(-layertop_m / c) - Math.Exp(-layerbottom_m / c)) / (Math.Exp(-0 / c) - Math.Exp(-soildepth_m / c));
+            double activity_fraction = (Math.Exp(-layertop_m / c) - Math.Exp(-layerbottom_m / c)) / (1 - Math.Exp(-soildepth_m / c)); // Math.Exp(-0/c) == 1 exactly
             return activity_fraction;
         }
 
@@ -1958,6 +1958,8 @@ namespace LORICA4
                 {
                     for (col = 0; col < nc; col++)
                     {
+                        if (dtm[row, col] != nodata_value)
+                        {
                         //calculating hornbeam fraction
                         hornbeam_cover_fraction[row, col] = 1 - Math.Exp(a + b * tpi[row, col]) / (1 + Math.Exp(a + b * tpi[row, col]));
 
@@ -1970,7 +1972,7 @@ namespace LORICA4
                         // All litter to litter layer matrix
                         litter_kg[row, col, 0] += .230 * (hornbeam_cover_fraction[row, col]); // Hornbeam
                         litter_kg[row, col, 1] += .403 * (1 - hornbeam_cover_fraction[row, col]); // Beech
-
+                        }
                     }
                 }
             }
