@@ -2202,8 +2202,8 @@ namespace LORICA4
                                             depth += layerthickness_m[row, col, layer] / 2;
                                             double totalweight = texture_kg[row, col, layer, 0] + texture_kg[row, col, layer, 1] + texture_kg[row, col, layer, 2] + texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4] + young_SOM_kg[row, col, layer] + old_SOM_kg[row, col, layer];
                                             //calculate the mass of eluviation
-                                            if (ck_CT_depth_decay_checkbox) { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * Math.Exp(-ct_depthdec * depth) * dt * dx * dx; }
-                                            else { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * dt * dx * dx; }
+                                            if (ck_CT_depth_decay_checkbox) { eluviated_kg = max_eluviation_kg_m2_y * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * Math.Exp(-ct_depthdec * depth) * dt * dx * dx; }
+                                            else { eluviated_kg = max_eluviation_kg_m2_y * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * dt * dx * dx; }
                                             //
                                             if (ck_daily_water)
                                             {
@@ -2251,8 +2251,8 @@ namespace LORICA4
                                         depth += layerthickness_m[row, col, layer] / 2;
                                         double totalweight = texture_kg[row, col, layer, 0] + texture_kg[row, col, layer, 1] + texture_kg[row, col, layer, 2] + texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4] + young_SOM_kg[row, col, layer] + old_SOM_kg[row, col, layer];
                                         //calculate the mass of eluviation
-                                        if (ck_CT_depth_decay_checkbox) { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * Math.Exp(-ct_depthdec * depth) * dt * dx * dx; }
-                                        else { eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * dt * dx * dx; }
+                                        if (ck_CT_depth_decay_checkbox) { eluviated_kg = max_eluviation_kg_m2_y * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * Math.Exp(-ct_depthdec * depth) * dt * dx * dx; }
+                                        else { eluviated_kg = max_eluviation_kg_m2_y * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 4] / totalweight)) * dt * dx * dx; }
                                         //
                                         if (ck_daily_water)
                                         {
@@ -2448,7 +2448,7 @@ namespace LORICA4
                                         if (texture_kg[row, col, layer, 2] > 0)
                                         {
                                             //calculate the mass of eluviation
-                                            eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 2])) * dt * dx * dx;
+                                            eluviated_kg = max_eluviation_kg_m2_y * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 2])) * dt * dx * dx;
                                             texture_kg[row, col, layer, 2] -= eluviated_kg;
                                             if (texture_kg[row, col, layer, 2] < 0) { Debug.WriteLine("error: too much clay eluviation "); }
                                             texture_kg[row, col, layer + 1, 2] += eluviated_kg;
@@ -2469,7 +2469,7 @@ namespace LORICA4
                                     if (texture_kg[row, col, layer, 2] > 0)
                                     {
                                         //calculate the mass of eluviation
-                                        eluviated_kg = max_eluviation * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 2])) * dt * dx * dx;
+                                        eluviated_kg = max_eluviation_kg_m2_y * (1 - Math.Exp(-Cclay * texture_kg[row, col, layer, 2])) * dt * dx * dx;
                                         texture_kg[row, col, layer, 2] -= eluviated_kg;
                                         if (texture_kg[row, col, layer, 2] < 0) { Debug.WriteLine("error: too much clay eluviation "); }
                                         texture_kg[row, col, layer + 1, 2] += eluviated_kg;

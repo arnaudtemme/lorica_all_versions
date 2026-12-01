@@ -115,7 +115,7 @@ namespace LORICA4
                     }
                     if (version_Konza_checkbox.Checked)
                     {
-                        sw.WriteLine(run_number + " " + objective_fnct_result + " " + advection_erodibility + " " + potential_creep_kg_m2_y + " " + P0 + " " + k1 + " " + k2 + " " + Pa);
+                        sw.WriteLine(run_number + " " + objective_fnct_result + " " + advection_erodibility + " " + potential_creep_kg_m2_y + " " + P0 + " " + weath_k1_m + " " + weath_k2_m + " " + Pa);
                     }
                 }
                 catch { Debug.WriteLine(" issue with writing a line in the calibration log file"); }
@@ -750,7 +750,7 @@ namespace LORICA4
                                 using (StreamWriter sw = new StreamWriter(localfile, true))
                                 {
                                     //sw.Write(run + "," + row + "," + col + "," + location_error + "," + totaldepth_error + "," + normal_OM_error + "," + normal_coarse_error + "," + normal_sand_error + "," + normal_silt_error + "," + normal_clay_error); //MMS_eva
-                                    sw.Write(run_number + "," + row + "," + col + "," + location_error + "," + localdepth_error + "," + normal_OM_error + "," + normal_coarse_error + "," + normal_sand_error + "," + normal_silt_error + "," + normal_clay_error + "," + advection_erodibility + "," + potential_creep_kg_m2_y + "," + P0 + "," + k1 + "," + k2 + "," + NBW); //MMS_eva
+                                    sw.Write(run_number + "," + row + "," + col + "," + location_error + "," + localdepth_error + "," + normal_OM_error + "," + normal_coarse_error + "," + normal_sand_error + "," + normal_silt_error + "," + normal_clay_error + "," + advection_erodibility + "," + potential_creep_kg_m2_y + "," + P0 + "," + weath_k1_m + "," + weath_k2_m + "," + NBW); //MMS_eva
                                     sw.Write("\r\n");
                                     sw.Close();
                                 }
@@ -847,8 +847,8 @@ namespace LORICA4
                 best_parameters[0] = advection_erodibility;
                 best_parameters[1] = potential_creep_kg_m2_y;
                 best_parameters[2] = P0;
-                best_parameters[3] = k1;
-                best_parameters[4] = k2;
+                best_parameters[3] = weath_k1_m;
+                best_parameters[4] = weath_k2_m;
             }
             Debug.WriteLine(" updated parameter set for best scored run");
         }
@@ -896,7 +896,7 @@ namespace LORICA4
             //Debug.Write(rmse_ct + " " + me_ct);
             //Debug.WriteLine("");//start on new line
             lessivage_errors[cal, 0] = Cclay;
-            lessivage_errors[cal, 1] = max_eluviation;
+            lessivage_errors[cal, 1] = max_eluviation_kg_m2_y;
             lessivage_errors[cal, 2] = ct_depthdec;
             lessivage_errors[cal, 3] = rmse_ct;
             lessivage_errors[cal, 4] = me_ct;

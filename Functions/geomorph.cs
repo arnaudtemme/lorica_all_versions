@@ -3777,7 +3777,7 @@ namespace LORICA4
                         {
                             total_soil_thickness_m += layerthickness_m[row, col, layer];
                         }
-                        local_creep_kg = potential_creep_kg_m2_y * (1 - Math.Exp(-bioturbation_decay_depth_m * total_soil_thickness_m)) * dx * dx * dt;
+                        local_creep_kg = potential_creep_kg_m2_y * (1 - Math.Exp(- total_soil_thickness_m / bioturbation_decay_depth_m )) * dx * dx * dt;
                         //Debug.WriteLine("cr3");
 
                         if (local_creep_kg > 0)
@@ -4686,20 +4686,20 @@ namespace LORICA4
                 {
                     if (dtm[row, col] != nodata_value)
                     {
-                        double weatheringdepth = 0;
+                        double weatheringdepth_m = 0;
 
                         if (Proglacial_checkbox.Checked && glacier_cell[row, col] == 1)
                         {
-                            weatheringdepth = soildepth_m[row, col];
+                            weatheringdepth_m = soildepth_m[row, col];
 
                             if (rockweath_method == 0)
-                                bedrock_weathering_m[row, col] = P0 * (Math.Exp(- weatheringdepth/k1) - Math.Exp(-weatheringdepth/k2)) + Pa;
+                                bedrock_weathering_m[row, col] = P0 * (Math.Exp(- weatheringdepth_m/weath_k1_m) - Math.Exp(-weatheringdepth_m/weath_k2_m)) + Pa;
                             if (rockweath_method == 1)
-                                bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth/k1);
+                                bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m/weath_k1_m);
                             if (rockweath_method == 2 && daily_water.Checked)
-                                bedrock_weathering_m[row, col] = P0 * - ((Iy[row, col] - Imin) / (Imax - Imin)) / k1;
+                                bedrock_weathering_m[row, col] = P0 * - ((Iy[row, col] - Imin) / (Imax - Imin)) / weath_k1_m;
                             if (rockweath_method == 3)
-                                bedrock_weathering_m[row, col] = P0 * Math.Exp(-weatheringdepth/k1);
+                                bedrock_weathering_m[row, col] = P0 * Math.Exp(-weatheringdepth_m/weath_k1_m);
 
                             if (blocks_active == 1)
                             {
@@ -4734,16 +4734,16 @@ namespace LORICA4
                                 texture_kg[row, col, lowest_soil_layer, 0] += bedrock_weathering_m[row, col] * 2700 * dx * dx;
                         }
 
-                        weatheringdepth = soildepth_m[row, col];
+                        weatheringdepth_m = soildepth_m[row, col];
 
                         if (rockweath_method == 0)
-                            bedrock_weathering_m[row, col] = P0 * (Math.Exp(-k1 * weatheringdepth) - Math.Exp(-k2 * weatheringdepth)) + Pa;
+                            bedrock_weathering_m[row, col] = P0 * (Math.Exp(- weatheringdepth_m / weath_k1_m) - Math.Exp(- weatheringdepth_m / weath_k2_m)) + Pa;
                         if (rockweath_method == 1)
-                            bedrock_weathering_m[row, col] = P0 * Math.Exp(-k1 * weatheringdepth);
+                            bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m / weath_k1_m);
                         if (rockweath_method == 2 && daily_water.Checked)
-                            bedrock_weathering_m[row, col] = P0 * -k1 * (Iy[row, col] - Imin) / (Imax - Imin);
+                            bedrock_weathering_m[row, col] = P0 * (Iy[row, col] - Imin) / (Imax - Imin) / weath_k1_m;
                         if (rockweath_method == 3)
-                            bedrock_weathering_m[row, col] = P0 * Math.Exp(-k1 * weatheringdepth);
+                            bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m / weath_k1_m);
 
                         if (blocks_active == 1)
                         {
