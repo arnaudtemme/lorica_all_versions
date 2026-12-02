@@ -97,7 +97,12 @@ namespace LORICA4
                     //Debug.WriteLine(" Block " + index + " was weathered. Now size is " + Blocklist[index].Size_m + " total blocks " + Blocklist.Count);
                     if (Blocklist[index].Size_m < blocksizethreshold_m)
                     {
-                        texture_kg[Convert.ToInt32(Math.Floor(Blocklist[index].Y_row)), Convert.ToInt32(Math.Floor(Blocklist[index].X_col)), 0, 0] += Math.Pow(Blocklist[index].Size_m, 3) * hardlayerdensity_kg_m3;
+                        int brow = Convert.ToInt32(Math.Floor(Blocklist[index].Y_row));
+                        int bcol = Convert.ToInt32(Math.Floor(Blocklist[index].X_col));
+                        if (brow >= 0 && brow < nr && bcol >= 0 && bcol < nc)
+                        {
+                            texture_kg[brow, bcol, 0, 0] += Math.Pow(Blocklist[index].Size_m, 3) * hardlayerdensity_kg_m3;
+                        }
                         Blocklist.RemoveAt(index);
                         //this will also update Blocklist.Count, so we don't count too far. 
 
@@ -148,6 +153,12 @@ namespace LORICA4
                     int row = Convert.ToInt32(Math.Floor(Block.Y_row));
                     int col = Convert.ToInt32(Math.Floor(Block.X_col));
                     //Debug.WriteLine(" block in cell " + row + " " + col);
+                    if (row < 0 || row >= nr || col < 0 || col >= nc)
+                    {
+                        // block has crept or rolled off the domain: remove it before any array access
+                        removelist.Add(Block);
+                        continue;
+                    }
                     if (row == 0 || row == (nr - 1) || col == 0 || col == (nc - 1))
                     {
                         removelist.Add(Block);

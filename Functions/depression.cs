@@ -632,7 +632,7 @@ namespace LORICA4
                                 }
                             }
                             // if they are member of the lake : add the diff between fillheight and dtm to the volume that must be filled, and add the sedintrans to what is available for filling
-                            depressionsum_water_m += waterflow_m3[urow, ucol] / dx / dx;
+                            depressionsum_water_m += SafeDiv(waterflow_m3[urow, ucol], dx * dx, "depression water depth");
                             if (ck_only_waterflow_checkbox == false)
                             {
                                 for (size = 0; size < n_texture_classes; size++)

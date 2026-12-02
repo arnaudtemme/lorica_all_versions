@@ -6429,10 +6429,19 @@ namespace LORICA4
                         {
                             Debug.WriteLine(" problem setting number of parameters for calibration ");
                         }
+                        if (user_specified_number_of_calibration_parameters < 1)
+                        {
+                            input_data_error = true;
+                            MessageBox.Show("number of calibration parameters must be at least 1");
+                            user_specified_number_of_calibration_parameters = 1;
+                        }
                         best_error = 99999999999; //or any other absurdly high number
                         best_parameters = new double[user_specified_number_of_calibration_parameters];
                         user_specified_number_of_ratios = calibration_ratios_textbox.Text.Split(';').Length;
-                        runs_per_level = Convert.ToInt32(Math.Pow(user_specified_number_of_ratios, user_specified_number_of_calibration_parameters));
+                        if (user_specified_number_of_ratios < 1) { user_specified_number_of_ratios = 1; }
+                        double runs_per_level_d = Math.Pow(user_specified_number_of_ratios, user_specified_number_of_calibration_parameters);
+                        if (double.IsNaN(runs_per_level_d) || runs_per_level_d > 2147483647.0) { runs_per_level_d = 2147483647.0; }
+                        runs_per_level = Convert.ToInt32(runs_per_level_d);
                         calib_ratios = new double[user_specified_number_of_calibration_parameters, user_specified_number_of_ratios];
                         original_ratios = new double[user_specified_number_of_ratios];
                         for (int rat = 0; rat < user_specified_number_of_ratios; rat++)
@@ -6589,11 +6598,21 @@ namespace LORICA4
                         // TREE FALL PARAMETERS
                         if (treefall_checkbox.Checked)
                         {
-                            W_m_max = System.Convert.ToDouble(tf_W.Text);
-                            D_m_max = System.Convert.ToDouble(tf_D.Text);
-                            growth_a_max = System.Convert.ToInt32(tf_growth.Text);
-                            age_a_max = System.Convert.ToInt32(tf_age.Text);
-                            tf_frequency = System.Convert.ToDouble(tf_freq.Text);
+                            try { W_m_max = System.Convert.ToDouble(tf_W.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter treefall width W is not valid"); }
+                            try { D_m_max = System.Convert.ToDouble(tf_D.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter treefall diameter D is not valid"); }
+                            try { growth_a_max = System.Convert.ToInt32(tf_growth.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter treefall growth age is not valid"); }
+                            try { age_a_max = System.Convert.ToInt32(tf_age.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter treefall max age is not valid"); }
+                            try { tf_frequency = System.Convert.ToDouble(tf_freq.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter treefall frequency is not valid"); }
+                            if (tf_frequency <= 0)
+                            {
+                                input_data_error = true;
+                                MessageBox.Show("treefall frequency must be larger than 0");
+                            }
                         }
 
                         //SOIL PHYSICAL WEATHERING PARAMETERS
@@ -7159,7 +7178,8 @@ namespace LORICA4
 
         private void every_timestep()    //performs actions in every timestep
         {
-            if (Proglacial_checkbox.Checked)
+            if (Proglacial_checkbox.Checked && sum_meltwater_m == null) { Debug.WriteLine("t=" + t + ": proglacial requested but sum_meltwater_m not allocated - skipped"); }
+            if (Proglacial_checkbox.Checked && sum_meltwater_m != null)
             {
                 initialise_every();
                 comb_sort();
@@ -7170,12 +7190,14 @@ namespace LORICA4
             }
 
             // If a cell should remain at the same fixed elevation (e.g. fixed elevation boundary condition), here the cell can be selected
-            if (OSL_checkbox.Checked)
+            if (OSL_checkbox.Checked && OSL_grainages == null) { Debug.WriteLine("t=" + t + ": OSL requested but OSL_grainages not allocated - skipped"); }
+            if (OSL_checkbox.Checked && OSL_grainages != null)
             {
                 update_and_bleach_OSL_ages();
             }
 
-            if (CN_checkbox.Checked)
+            if (CN_checkbox.Checked && CN_atoms_cm2 == null) { Debug.WriteLine("t=" + t + ": CN requested but CN_atoms_cm2 not allocated - skipped"); }
+            if (CN_checkbox.Checked && CN_atoms_cm2 != null)
             {
                 update_cosmogenic_nuclides();
             }
@@ -7217,7 +7239,8 @@ namespace LORICA4
                 determine_vegetation_type();
                 change_vegetation_parameters();
             }
-            if (version_lux_checkbox.Checked & luxlitter_checkbox.Checked)
+            if (version_lux_checkbox.Checked & luxlitter_checkbox.Checked && litter_kg == null) { Debug.WriteLine("t=" + t + ": litter cycle requested but litter_kg not allocated - skipped"); }
+            if (version_lux_checkbox.Checked & luxlitter_checkbox.Checked && litter_kg != null)
             {
                 soil_litter_cycle();
             }
@@ -7228,7 +7251,8 @@ namespace LORICA4
 
             //Debug.WriteLine("before WE");
             //displaysoil(0, 0);
-            if (water_ero_active)
+            if (water_ero_active && waterflow_m3 == null) { Debug.WriteLine("t=" + t + ": water erosion requested but waterflow_m3 not allocated - skipped"); }
+            if (water_ero_active && waterflow_m3 != null)
             {
                 initialise_every();
                 comb_sort();
@@ -7256,7 +7280,8 @@ namespace LORICA4
             }
 
             //Debug.WriteLine("before TF");
-            if (treefall_checkbox.Checked)
+            if (treefall_checkbox.Checked && dz_treefall == null) { Debug.WriteLine("t=" + t + ": treefall requested but dz_treefall not allocated - skipped"); }
+            if (treefall_checkbox.Checked && dz_treefall != null)
             {
                 if (t <= (end_time - 300)) // if there is no tillage
                 {
@@ -7264,13 +7289,15 @@ namespace LORICA4
                 }
             }
 
-            if (bedrock_weathering_active)
+            if (bedrock_weathering_active && bedrock_weathering_m == null) { Debug.WriteLine("t=" + t + ": bedrock weathering requested but bedrock_weathering_m not allocated - skipped"); }
+            if (bedrock_weathering_active && bedrock_weathering_m != null)
             {
                 calculate_bedrock_weathering();
                 soil_update_split_and_combine_layers();
             }
 
-            if (creep_active)
+            if (creep_active && creep == null) { Debug.WriteLine("t=" + t + ": creep requested but creep array not allocated - skipped"); }
+            if (creep_active && creep != null)
             {
                 try
                 { //Debug.WriteLine("calculating creep");
@@ -7311,11 +7338,21 @@ namespace LORICA4
 
             // Debug.WriteLine("before TI");
             //displaysoil(0, 0);
-            if (tillage_active)
+            if (tillage_active && tillfields == null) { Debug.WriteLine("t=" + t + ": tillage requested but tillfields not allocated - skipped"); }
+            if (tillage_active && tillfields != null)
             {
                 comb_sort();
                 int tilltime = 0;
-                if (check_time_till_fields.Checked) { tilltime = till_record[t]; }
+                if (check_time_till_fields.Checked)
+                {
+                    if (till_record != null && till_record.Length > 0)
+                    {
+                        int corrected_till_t = t;
+                        while (corrected_till_t >= till_record.Length) { corrected_till_t -= till_record.Length; }
+                        tilltime = till_record[corrected_till_t];
+                    }
+                    else { tilltime = 1; }
+                }
                 else { tilltime = 1; }
 
                 //if (t > (end_time - 300)) { tilltime = 1; } //MvdM Code to simulate tillage only in the last 500 years of the run. Used in SOIL paper SOIl2: to 200 a 
@@ -7333,7 +7370,8 @@ namespace LORICA4
 
             //Debug.WriteLine("after TI");
             //displaysoil(0, 0);
-            if (landslide_active)
+            if (landslide_active && peak_friction_angle_radians == null) { Debug.WriteLine("t=" + t + ": landslide requested but its arrays are not allocated - skipped"); }
+            if (landslide_active && peak_friction_angle_radians != null)
             {
                 //Debug.WriteLine("calculating landsliding");
                 soil_update_split_and_combine_layers();
@@ -7342,6 +7380,15 @@ namespace LORICA4
                 calculate_critical_rain();
                 calculate_slide_new();
                 soil_update_split_and_combine_layers();
+            }
+
+            // NaN/Inf scan of key state arrays, so poisoned values are logged in the step they appear
+            int nan_waterflow = 0;
+            if (waterflow_m3 != null) { nan_waterflow = NA_in_map(waterflow_m3); }
+            Debug.WriteLine("t=" + t + " NaN/Inf scan: dtm=" + NA_in_map(dtm) + ", soildepth_m=" + NA_in_map(soildepth_m) + ", waterflow_m3=" + nan_waterflow);
+            if (t % 100 == 0)
+            {
+                if (NA_anywhere_in_soil() == true) { Debug.WriteLine("t=" + t + ": NaN/Inf found in soil arrays"); }
             }
 
             geo_t += DateTime.Now - geo_start; //quiii

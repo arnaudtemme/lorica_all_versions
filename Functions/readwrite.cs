@@ -569,10 +569,10 @@ namespace LORICA4
                 while (lineArray2[sp] == "") sp++;
                 dx = double.Parse(lineArray2[sp]);
 
-                if (dx <= 0.1)  //
+                if (dx <= 0.1 || double.IsNaN(dx) || double.IsInfinity(dx))  //
                                 //
                 {
-                    MessageBox.Show("Make sure that the DEM cell resolution is in meters");
+                    MessageBox.Show("Make sure that the DEM cell resolution is in meters (dx must be > 0.1)");
                     start_button.Enabled = true;
                 }
 

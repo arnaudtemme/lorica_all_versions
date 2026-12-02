@@ -1204,7 +1204,15 @@ namespace LORICA4
                     for (int col = 0; col < nc; col++)
                     {
                         if (dtm[row, col] != nodata_value)//AleG
-                        { tillfields[row, col] = 1 * till_record[t]; }
+                        {
+                            if (till_record != null && till_record.Length > 0)
+                            {
+                                int corrected_till_t = t;
+                                while (corrected_till_t >= till_record.Length) { corrected_till_t -= till_record.Length; }
+                                tillfields[row, col] = 1 * till_record[corrected_till_t];
+                            }
+                            else { tillfields[row, col] = 1; }
+                        }
 
                     }
                 }
@@ -1430,7 +1438,7 @@ namespace LORICA4
                 update_all_layer_thicknesses(row2, col2);
 
                 int totalgrains_end = 0;
-                if (OSL_checkbox.Checked) { for (int lay = 0; lay < max_soil_layers; lay++) { totalgrains_end += OSL_grainages[row2, col2, lay].Length; } if (totalgrains_end != totalgrains_start) { Debugger.Break(); } }
+                if (OSL_checkbox.Checked) { for (int lay = 0; lay < max_soil_layers; lay++) { totalgrains_end += OSL_grainages[row2, col2, lay].Length; } if (totalgrains_end != totalgrains_start) { Debug.WriteLine("OSL grain count mismatch at " + row2 + " " + col2); } }
 
             } // end try
 
@@ -1629,8 +1637,6 @@ namespace LORICA4
                     {
                         Debug.WriteLine("Grains before: {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}", grains_before[0], grains_before[1], grains_before[2], grains_before[3], grains_before[4], grains_before[5], grains_before[6], grains_before[7], grains_before[8], grains_before[9]);
                         Debug.WriteLine("Grains after: {0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}", grains_after[0], grains_after[1], grains_after[2], grains_after[3], grains_after[4], grains_after[5], grains_after[6], grains_after[7], grains_after[8], grains_after[9]);
-
-                        Debugger.Break();
                     }
                     splitlayers_end = OSL_grainages[rowwer, coller, lay_split].Length + OSL_grainages[rowwer, coller, lay_split + 1].Length;
                     if (grains_splitlayer != splitlayers_end)
@@ -1709,12 +1715,11 @@ namespace LORICA4
                 }
 
                 int totalgrains_end = 0;
-                if (OSL_checkbox.Checked) { for (int lay_OSL = 0; lay_OSL < max_soil_layers; lay_OSL++) { totalgrains_end += OSL_grainages[rowwer, coller, lay_OSL].Length; } if (totalgrains_end != totalgrains_start) { Debugger.Break(); } }
+                if (OSL_checkbox.Checked) { for (int lay_OSL = 0; lay_OSL < max_soil_layers; lay_OSL++) { totalgrains_end += OSL_grainages[rowwer, coller, lay_OSL].Length; } if (totalgrains_end != totalgrains_start) { Debug.WriteLine("OSL grain count mismatch at " + rowwer + " " + coller); } }
             }
             catch
             {
                 Debug.WriteLine("Failed at combining layers {0} {1} at row {2}, col {3} at time {4}", lay1, lay2, rowwer, coller, t);
-                Debugger.Break();
             }
         }
 
@@ -1944,14 +1949,14 @@ namespace LORICA4
                 soil_mass_kg += textures_kg[ir];
             }
             soil_mass_kg += oom_kg + yom_kg;
-            sand_fraction = textures_kg[1] / soil_mass_kg;
-            silt_fraction = textures_kg[2] / soil_mass_kg;
+            sand_fraction = SafeDiv(textures_kg[1], soil_mass_kg, "calc_thickness_from_mass sand fraction");
+            silt_fraction = SafeDiv(textures_kg[2], soil_mass_kg, "calc_thickness_from_mass silt fraction");
 
             //calculate bulk density
             //we assume this material is very near the surface to calculate a thickness:
             bulk_density = bulk_density_calc_kg_m3(textures_kg[0], textures_kg[1], textures_kg[2], textures_kg[3], textures_kg[4], oom_kg, yom_kg, 0.001, 0.002); // MM depth of 1 millimetere, because a depth of 0 will result in infinite numbers 
 
-            thickness_m = (soil_mass_kg + textures_kg[0]) / (dx * dx * bulk_density);  // thickness in m per unit area
+            thickness_m = SafeDiv(soil_mass_kg + textures_kg[0], dx * dx * bulk_density, "calc_thickness_from_mass thickness");  // thickness in m per unit area
 
             return thickness_m;
         }

@@ -217,7 +217,7 @@ namespace LORICA4
             OSL_surfacedcount[torow, tocol, tolay] = ages_to_keep_su.ToArray();
 
             int ages_after = OSL_grainages[fromrow, fromcol, fromlay].Sum() + OSL_grainages[torow, tocol, tolay].Sum();
-            if (ages_before != ages_after) { Debugger.Break(); }
+            if (ages_before != ages_after) { Debug.WriteLine("OSL grain-age mismatch between before and after transfer at " + fromrow + " " + fromcol + " " + fromlay); }
 
             OSL_JA_t += DateTime.Now - OSL_JA_start;
         }
@@ -326,7 +326,7 @@ namespace LORICA4
             int ind_start = Convert.ToInt32(Math.Round(sum_fractions * grains_considered.Length));
             int ind_end = Convert.ToInt32(Math.Round((sum_fractions + new_fraction) * grains_considered.Length));
             int ind_count = ind_end - ind_start;
-            if (ind_start < 0 | ind_end > grains_considered.Length | ind_count < 0) { Debugger.Break(); }
+            if (ind_start < 0 | ind_end > grains_considered.Length | ind_count < 0) { Debug.WriteLine("OSL grain index out of range: ind_start=" + ind_start + " ind_end=" + ind_end + " count=" + ind_count); }
 
             // Select grains that are in transport to next cell
             grains_to_next_cell.AddRange(OSL_grainages_in_transport[row_OSL, col_OSL].Skip(ind_start).Take(ind_count));

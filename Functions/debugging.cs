@@ -386,6 +386,24 @@ namespace LORICA4
             return (tot_thick);
         }
 
+        // Divides without ever producing a silent NaN/Inf: returns nodata_value and logs when the
+        // denominator is zero/NaN/Inf or the result is NaN/Inf, so poisoned values are visible at the source
+        double SafeDiv(double numerator, double denominator, string tag)
+        {
+            if (denominator == 0 || double.IsNaN(denominator) || double.IsInfinity(denominator))
+            {
+                Debug.WriteLine("SafeDiv: zero/NaN/Inf denominator at " + tag);
+                return nodata_value;
+            }
+            double result = numerator / denominator;
+            if (double.IsNaN(result) || double.IsInfinity(result))
+            {
+                Debug.WriteLine("SafeDiv: NaN/Inf result at " + tag);
+                return nodata_value;
+            }
+            return result;
+        }
+
         bool search_nodataneighbour(int row, int col)
         {
             bool ndn = false;

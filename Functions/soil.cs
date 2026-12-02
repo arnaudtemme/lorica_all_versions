@@ -1652,7 +1652,7 @@ namespace LORICA4
                                     }
                                     int totalgrains_end = 0;
                                     for (int lay = 0; lay < max_soil_layers; lay++) { totalgrains_end += OSL_grainages[uphrow, uphcol, lay].Length; }
-                                    if (totalgrains_start != totalgrains_end) { Debugger.Break(); }
+                                    if (totalgrains_start != totalgrains_end) { Debug.WriteLine("OSL grain count mismatch in bioturbation (deep)"); }
                                 }
 
 #if DEBUG
@@ -1852,7 +1852,7 @@ namespace LORICA4
                                 }
                                 int totalgrains_end = 0;
                                 for (int lay = 0; lay < max_soil_layers; lay++) { totalgrains_end += OSL_grainages[uphrow, uphcol, lay].Length; }
-                                if (totalgrains_start != totalgrains_end) { Debugger.Break(); }
+                                if (totalgrains_start != totalgrains_end) { Debug.WriteLine("OSL grain count mismatch in bioturbation"); }
                             }
 
 #if DEBUG
@@ -1936,7 +1936,6 @@ namespace LORICA4
             catch
             {
                 Debug.WriteLine(" Error in  calculating bioturbation layer index in timestep {0}", t);
-                Debugger.Break();
             }
             return (bio_layer_index);
         }

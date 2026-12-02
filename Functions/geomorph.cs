@@ -2603,9 +2603,9 @@ namespace LORICA4
 
                                                 // same formula as before, with the layer-group values for plane 'lay'
                                                 double q = T_j * sinb
-                                                    * (dx / (contributing_cells[row, col] * dx * dx))
+                                                    * SafeDiv(dx, contributing_cells[row, col] * dx * dx, "Qcr contributing area")
                                                     * (rho_mean / 1000)
-                                                    * (1 - ((sinb - C_j) / (Math.Tan(phi_j) * cosb)));
+                                                    * (1 - SafeDiv(sinb - C_j, Math.Tan(phi_j) * cosb, "Qcr friction term"));
 
                                                 // same caps as before, per plane
                                                 if (tanb <= C_j / cosb + (1 - (1000 / rho_mean)) * Math.Tan(phi_j)) continue; // stable even when fully saturated: no Qcr for this plane
@@ -2626,10 +2626,10 @@ namespace LORICA4
                 } // end for
             } // end for 
 
-            if (t %5 == 0 && t > 0) //AleG 
+            //if (t %5 == 0 && t > 0) //AleG  // debug raster dumps disabled
             {
-                out_double(workdir + "\\" + run_number + "_" + t + "_critrain_m_d.asc", crrain_m_d);
-                out_double(workdir + "\\" + run_number + "_" + t + "_failure_depth_m.asc", failure_depth_m);
+                //out_double(workdir + "\\" + run_number + "_" + t + "_critrain_m_d.asc", crrain_m_d);
+                //out_double(workdir + "\\" + run_number + "_" + t + "_failure_depth_m.asc", failure_depth_m);
                 //out_double(workdir + "\\" + run_number + "_" + t + "_peakfrictangle_radians.asc", peak_friction_angle_radians);
                 //out_double(workdir + "\\" + run_number + "_" + t + "_cohesion_factor.asc", Cohesion_factor);
                 //out_double(workdir + "\\" + run_number + "_" + t + "_residfrictangle_radians.asc", resid_friction_angle_radians);
@@ -3717,7 +3717,6 @@ namespace LORICA4
                 if (NA_in_map(dtm) > 0 | NA_in_map(soildepth_m) > 0)
                 {
                     Debug.WriteLine("err_cr1");
-                    Debugger.Break();
                 }
                 Task.Factory.StartNew(() =>
                 {
@@ -4312,7 +4311,28 @@ namespace LORICA4
                 Random rand = new Random(t); // t as a random seed
                 Random falldirection = new Random(t);
                 Random age_of_trees = new Random(t);
-                int P_fall = Convert.ToInt32(Math.Round((1 / tf_frequency) / (dx * dx)));
+                int P_fall = 1;
+                if (tf_frequency > 0)
+                {
+                    double p_fall_d = (1 / tf_frequency) / (dx * dx);
+                    if (double.IsNaN(p_fall_d) || p_fall_d >= 2147483647.0)
+                    {
+                        P_fall = int.MaxValue;
+                    }
+                    else if (p_fall_d > 1)
+                    {
+                        P_fall = Convert.ToInt32(Math.Round(p_fall_d));
+                    }
+                    else
+                    {
+                        P_fall = 1;
+                    }
+                }
+                else
+                {
+                    Debug.WriteLine("treefall skipped at t=" + t + ": tf_frequency <= 0");
+                    return;
+                }
                 // int P_fall = Convert.ToInt32(Math.Round(1730 / dx / dx)); // 1/P_fall is the chance of tree fall, per m2, that's why we correct for cell size 
                 // Debug.WriteLine("elevation of row 57 and col 40 at t {0} is {1}", t, dtm[57, 40]);
                 int rowsource = 0, colsource = 0, rowsink = 0, colsink = 0;
@@ -4648,7 +4668,7 @@ namespace LORICA4
                             remove_empty_layers(r_tf, c_tf);
                             remove_empty_layers(r_tf, c_tf);
 #if DEBUG
-                            if (total_soil_mass_kg_double(r_tf, c_tf) <= 0) { Debugger.Break(); }
+                            if (total_soil_mass_kg_double(r_tf, c_tf) <= 0) { Debug.WriteLine("treefall: soil mass <= 0 at " + r_tf + " " + c_tf); }
 #endif
                             update_all_layer_thicknesses(r_tf, c_tf);
                         }
