@@ -4693,13 +4693,13 @@ namespace LORICA4
                             weatheringdepth_m = soildepth_m[row, col];
 
                             if (rockweath_method == 0)
-                                bedrock_weathering_m[row, col] = P0 * (Math.Exp(- weatheringdepth_m/weath_k1_m) - Math.Exp(-weatheringdepth_m/weath_k2_m)) + Pa;
+                                bedrock_weathering_m[row, col] = P0_pot_weath_rate_m_y * (Math.Exp(- weatheringdepth_m/weath_k1_m) - Math.Exp(-weatheringdepth_m/weath_k2_m)) + Pa_min_weath_rate_m_y;
                             if (rockweath_method == 1)
-                                bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m/weath_k1_m);
+                                bedrock_weathering_m[row, col] = P0_pot_weath_rate_m_y * Math.Exp(- weatheringdepth_m/weath_k1_m);
                             if (rockweath_method == 2 && daily_water.Checked)
-                                bedrock_weathering_m[row, col] = P0 * ((Iy[row, col] - Imin) / (Imax - Imin)) * Math.Exp(-weatheringdepth_m/ weath_k1_m);
+                                bedrock_weathering_m[row, col] = P0_pot_weath_rate_m_y * ((Iy[row, col] - Imin) / (Imax - Imin)) * Math.Exp(-weatheringdepth_m/ weath_k1_m);
                             if (rockweath_method == 3)
-                                bedrock_weathering_m[row, col] = P0 * Math.Exp(-weatheringdepth_m/weath_k1_m);
+                                bedrock_weathering_m[row, col] = P0_pot_weath_rate_m_y * Math.Exp(-weatheringdepth_m/weath_k1_m);
 
                             if (blocks_active == 1)
                             {
@@ -4737,13 +4737,13 @@ namespace LORICA4
                         weatheringdepth_m = soildepth_m[row, col];
 
                         if (rockweath_method == 0)
-                            bedrock_weathering_m[row, col] = P0 * (Math.Exp(- weatheringdepth_m / weath_k1_m) - Math.Exp(- weatheringdepth_m / weath_k2_m)) + Pa;
+                            bedrock_weathering_m[row, col] = P0_pot_weath_rate_m_y * (Math.Exp(- weatheringdepth_m / weath_k1_m) - Math.Exp(- weatheringdepth_m / weath_k2_m)) + Pa_min_weath_rate_m_y;
                         if (rockweath_method == 1)
-                            bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m / weath_k1_m);
+                            bedrock_weathering_m[row, col] = P0_pot_weath_rate_m_y * Math.Exp(- weatheringdepth_m / weath_k1_m);
                         if (rockweath_method == 2 && daily_water.Checked)
-                            bedrock_weathering_m[row, col] = P0 * ((Iy[row, col] - Imin) / (Imax - Imin)) * Math.Exp(-weatheringdepth_m / weath_k1_m);
+                            bedrock_weathering_m[row, col] = P0_pot_weath_rate_m_y * ((Iy[row, col] - Imin) / (Imax - Imin)) * Math.Exp(-weatheringdepth_m / weath_k1_m);
                         if (rockweath_method == 3)
-                            bedrock_weathering_m[row, col] = P0 * Math.Exp(- weatheringdepth_m / weath_k1_m);
+                            bedrock_weathering_m[row, col] = P0_pot_weath_rate_m_y * Math.Exp(- weatheringdepth_m / weath_k1_m);
 
                         if (blocks_active == 1)
                         {

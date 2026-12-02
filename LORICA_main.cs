@@ -934,10 +934,10 @@ namespace LORICA4
         total_Bolsena_sed_influx,
 
         // Biological weathering parameters  see Minasny and McBratney 2006 Geoderma 133
-        P0,                         // m t-1  // weathering rate constant
+        P0_pot_weath_rate_m_y,                         // m t-1  // weathering rate constant
         weath_k1_m,                         // t-1
         weath_k2_m,                         // t-1
-        Pa,                         // m t-1  // weathering rate when soildepth = 0
+        Pa_min_weath_rate_m_y,                         // m t-1  // weathering rate when soildepth = 0
 
         // Tilting and Uplift parameters
         tilt_intensity, lift_intensity,
@@ -2465,7 +2465,7 @@ namespace LORICA4
             this.label24.Name = "label24";
             this.label24.Size = new System.Drawing.Size(106, 25);
             this.label24.TabIndex = 19;
-            this.label24.Text = "Pa (m t-1)";
+            this.label24.Text = "Pa_min_weath_rate_m_y (m t-1)";
             // 
             // label26
             // 
@@ -2492,7 +2492,7 @@ namespace LORICA4
             this.label28.Name = "label28";
             this.label28.Size = new System.Drawing.Size(106, 25);
             this.label28.TabIndex = 16;
-            this.label28.Text = "P0 (m t-1)";
+            this.label28.Text = "P0_pot_weath_rate_m_y (m t-1)";
             // 
             // parameter_k2_textbox
             // 
@@ -4093,9 +4093,9 @@ namespace LORICA4
             this.rockweath_method_box.FormattingEnabled = true;
             this.rockweath_method_box.Items.AddRange(new object[] {
             "Humped (Minasny McBratney double exponential)",
-            "Single exponential (P0 exp(-dsoil/k1))",
+            "Single exponential (P0_pot_weath_rate_m_y exp(-dsoil/k1))",
             "Function of infiltration (only with daily water flow)",
-            "Limestone (P0 exp(-dsoil/k1)* clayfraction)"});
+            "Limestone (P0_pot_weath_rate_m_y exp(-dsoil/k1)* clayfraction)"});
             this.rockweath_method_box.Location = new System.Drawing.Point(26, 200);
             this.rockweath_method_box.Name = "rockweath_method_box";
             this.rockweath_method_box.Size = new System.Drawing.Size(248, 33);
@@ -6528,14 +6528,14 @@ namespace LORICA4
                         //Bio Weathering PARAMETERS
                         if (bedrock_weathering_active)
                         {
-                            try { P0 = double.Parse(parameter_P0_textbox.Text); }
-                            catch { input_data_error = true; MessageBox.Show("value for parameter P0 is not valid"); }
+                            try { P0_pot_weath_rate_m_y = double.Parse(parameter_P0_textbox.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter P0_pot_weath_rate_m_y is not valid"); }
                             try { weath_k1_m = double.Parse(parameter_k1_textbox.Text); }
                             catch { input_data_error = true; MessageBox.Show("value for parameter k1 is not valid"); }
                             try { weath_k2_m = double.Parse(parameter_k2_textbox.Text); }
                             catch { input_data_error = true; MessageBox.Show("value for parameter k2 is not valid"); }
-                            try { Pa = double.Parse(parameter_Pa_textbox.Text); }
-                            catch { input_data_error = true; MessageBox.Show("value for parameter Pa is not valid"); }
+                            try { Pa_min_weath_rate_m_y = double.Parse(parameter_Pa_textbox.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter Pa_min_weath_rate_m_y is not valid"); }
                             this.Invoke(new MethodInvoker(delegate () { rockweath_method = rockweath_method_box.SelectedIndex; })); //AleG
                         }
 
@@ -6845,7 +6845,7 @@ namespace LORICA4
                                         rat_number = Convert.ToInt32(Math.Floor(run_number / Math.Pow(user_specified_number_of_ratios, 1)) % user_specified_number_of_ratios);
                                         potential_creep_kg_m2_y *= calib_ratios[1, rat_number];
                                         rat_number = Convert.ToInt32(Math.Floor(run_number / Math.Pow(user_specified_number_of_ratios, 2)) % user_specified_number_of_ratios);
-                                        P0 *= calib_ratios[2, rat_number];
+                                        P0_pot_weath_rate_m_y *= calib_ratios[2, rat_number];
                                         rat_number = Convert.ToInt32(Math.Floor(run_number / Math.Pow(user_specified_number_of_ratios, 3)) % user_specified_number_of_ratios);
                                         weath_k1_m *= calib_ratios[3, rat_number];
                                         rat_number = Convert.ToInt32(Math.Floor(run_number / Math.Pow(user_specified_number_of_ratios, 4)) % user_specified_number_of_ratios);
@@ -7562,7 +7562,7 @@ namespace LORICA4
                 }
 
 
-                calc_and_write_ls_rasters();
+                //calc_and_write_ls_rasters();
 
                 //out_double(workdir + "\\" + run_number + "_" + t_out + "_out_infiltration.asc", infil);  //aaaa
                 //out_double(workdir + "\\" + run_number + "_" + t_out + "_out_evapotranspiration.asc", evapotranspiration);  //aaaa

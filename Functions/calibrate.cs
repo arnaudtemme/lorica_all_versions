@@ -90,7 +90,7 @@ namespace LORICA4
                     }
                     if (version_Konza_checkbox.Checked)
                     {
-                        sw.WriteLine(" erodibility_K potential_creep_kg P0 k1 k2 Pa");
+                        sw.WriteLine(" erodibility_K potential_creep_kg P0_pot_weath_rate_m_y k1 k2 Pa_min_weath_rate_m_y");
                     }
                 }
                 catch { Debug.WriteLine(" issue with writing the header of the calibration log file"); }
@@ -115,7 +115,7 @@ namespace LORICA4
                     }
                     if (version_Konza_checkbox.Checked)
                     {
-                        sw.WriteLine(run_number + " " + objective_fnct_result + " " + advection_erodibility + " " + potential_creep_kg_m2_y + " " + P0 + " " + weath_k1_m + " " + weath_k2_m + " " + Pa);
+                        sw.WriteLine(run_number + " " + objective_fnct_result + " " + advection_erodibility + " " + potential_creep_kg_m2_y + " " + P0_pot_weath_rate_m_y + " " + weath_k1_m + " " + weath_k2_m + " " + Pa_min_weath_rate_m_y);
                     }
                 }
                 catch { Debug.WriteLine(" issue with writing a line in the calibration log file"); }
@@ -750,7 +750,7 @@ namespace LORICA4
                                 using (StreamWriter sw = new StreamWriter(localfile, true))
                                 {
                                     //sw.Write(run + "," + row + "," + col + "," + location_error + "," + totaldepth_error + "," + normal_OM_error + "," + normal_coarse_error + "," + normal_sand_error + "," + normal_silt_error + "," + normal_clay_error); //MMS_eva
-                                    sw.Write(run_number + "," + row + "," + col + "," + location_error + "," + localdepth_error + "," + normal_OM_error + "," + normal_coarse_error + "," + normal_sand_error + "," + normal_silt_error + "," + normal_clay_error + "," + advection_erodibility + "," + potential_creep_kg_m2_y + "," + P0 + "," + weath_k1_m + "," + weath_k2_m + "," + NBW); //MMS_eva
+                                    sw.Write(run_number + "," + row + "," + col + "," + location_error + "," + localdepth_error + "," + normal_OM_error + "," + normal_coarse_error + "," + normal_sand_error + "," + normal_silt_error + "," + normal_clay_error + "," + advection_erodibility + "," + potential_creep_kg_m2_y + "," + P0_pot_weath_rate_m_y + "," + weath_k1_m + "," + weath_k2_m + "," + NBW); //MMS_eva
                                     sw.Write("\r\n");
                                     sw.Close();
                                 }
@@ -823,7 +823,7 @@ namespace LORICA4
             double entire_domain_error = (normal_OM_error + normal_coarse_error + normal_sand_error + normal_silt_error + normal_clay_error) / 5;
             /*using (StreamWriter sw = new StreamWriter(globalfile, true))
             {
-                sw.Write(run_number + "," + all_locations_error + "," + entire_domain_error + "," + (all_locations_error + entire_domain_error) / 2 + "," + totaldepth_error / observations.GetLength(0) + "," + advection_erodibility + "," + potential_creep_kg_m2_y + "," + P0 + "," + weath_k1_m + "," + weath_k2_m);
+                sw.Write(run_number + "," + all_locations_error + "," + entire_domain_error + "," + (all_locations_error + entire_domain_error) / 2 + "," + totaldepth_error / observations.GetLength(0) + "," + advection_erodibility + "," + potential_creep_kg_m2_y + "," + P0_pot_weath_rate_m_y + "," + weath_k1_m + "," + weath_k2_m);
                 sw.Write("\r\n");
                 sw.Close();
             }
@@ -846,7 +846,7 @@ namespace LORICA4
                 //Konza Marte:
                 best_parameters[0] = advection_erodibility;
                 best_parameters[1] = potential_creep_kg_m2_y;
-                best_parameters[2] = P0;
+                best_parameters[2] = P0_pot_weath_rate_m_y;
                 best_parameters[3] = weath_k1_m;
                 best_parameters[4] = weath_k2_m;
             }
