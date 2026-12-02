@@ -2718,6 +2718,23 @@ namespace LORICA4
             if (ck_ls_mix_radio_3) { ls_mixingmode = 3; }
             if (ck_ls_mix_radio_2) { ls_mixingmode = 2; }
             if (ck_ls_mix_radio_1) { ls_mixingmode = 1; }
+
+            int runner = 0;
+            bool ls_state_initialised = false;
+
+            // pre-flight check: critical-rainfall inputs must be valid before any state is mutated
+            for (int r = 0; r < nr; r++)
+            {
+                for (int c = 0; c < nc; c++)
+                {
+                    if (dtm[r, c] != nodata_value && (double.IsNaN(crrain_m_d[r, c]) || double.IsNaN(failure_depth_m[r, c])))
+                    {
+                        Debug.WriteLine("landslide step skipped at t=" + t + ": NaN in crrain_m_d/failure_depth_m at " + r + " " + c);
+                        return;
+                    }
+                }
+            }
+
             try
             {
                 Task.Factory.StartNew(() =>
@@ -2745,12 +2762,12 @@ namespace LORICA4
                         }
                     }
                 }
+                ls_state_initialised = true;
                 //Debug.WriteLine("prepared");
                 // we will now go past all cells, and first decide whether one of three things is true:
                 // A: a landslide can initiate here (if crrain_mm_d < actual rainfall)
                 // B: a landslide can continue (if there are already landslide deposits here, and the slope is steep enough )
                 // C: a landslide can deposit here ( if there are already ls deposits here, but the slope is not steep enough )
-                int runner;
                 Random random = new Random();
                 double n = 1;
                 //alternatively, hardcode some fraction of variability on rain intensity from yr to yr
@@ -2774,7 +2791,7 @@ namespace LORICA4
                     sum_rainfall_intensity_m_d += rain_intensity_m_d;
                     //Debug.WriteLine("this year's rain factor is " + n);
 
-                    if (crrain_m_d[row, col] > 0.0 && rain_intensity_m_d > crrain_m_d[row, col])
+                    if (crrain_m_d[row, col] >= 0.0 && rain_intensity_m_d >= crrain_m_d[row, col])
                     {
                         situation_A = true;// A: a landslide will initiate here (because crrain_m_d < actual rainfall) -
                                            // even if there was already a landslide above us, moving down to here
@@ -3035,7 +3052,15 @@ namespace LORICA4
                         maximum_allowed_deposition_m = Math.Min(maximum_allowed_deposition_m, requested_deposition_m);
                         //But we do of course limit ourselves to the entire amount that we want to deposit:
                         maximum_allowed_deposition_m = Math.Min(maximum_allowed_deposition_m, available_landslide_material_m);
-                        double deposited_landslide_fraction = maximum_allowed_deposition_m / available_landslide_material_m;
+                        double deposited_landslide_fraction = 0.0;
+                        if (available_landslide_material_m > 0)
+                        {
+                            deposited_landslide_fraction = maximum_allowed_deposition_m / available_landslide_material_m;
+                        }
+                        else
+                        {
+                            Debug.WriteLine("landslide deposition at " + row + " " + col + ": no material in transport, depositing nothing");
+                        }
                         sed_slid_m[row, col] += maximum_allowed_deposition_m;
                         deposition_volume_m3 += maximum_allowed_deposition_m * dx * dx;
                         double previous_dep_mass_kg = deposition_mass_kg;
@@ -3185,20 +3210,6 @@ namespace LORICA4
                     }
                 } //for runner
 
-                //now update the DTM:
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
-                    {
-                        if (dtm[row, col] != nodata_value)
-                        {
-                            dtm[row, col] += ero_slid_m[row, col] + sed_slid_m[row, col];
-                            dtmchange_m[row, col] += ero_slid_m[row, col] + sed_slid_m[row, col];
-                            soildepth_m[row, col] = total_soil_thickness(row, col);
-                        }
-                    }
-                }
-
                 if (t > 498)
                 {
                     out_double(workdir + "\\" + run_number + "_" + string.Format("{0:0000.}", t) + "_slide_erosion_m.asc", ero_slid_m);
@@ -3242,7 +3253,30 @@ namespace LORICA4
                 }
                 Debug.WriteLine(" finished landsliding process");
             } // try
-            catch (Exception) { }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("landslide FAILED at t=" + t + ", cell=(" + row + "," + col + "), runner=" + runner + ": " + ex.GetType().Name + ": " + ex.Message + "\r\n" + ex.StackTrace);
+            }
+            finally
+            {
+                // commit whatever erosion/deposition was computed this step, so the DEM always matches the soil state;
+                // only if the per-cell state arrays were initialised above (otherwise nothing was mutated)
+                if (ls_state_initialised)
+                {
+                    for (row = 0; row < nr; row++)
+                    {
+                        for (col = 0; col < nc; col++)
+                        {
+                            if (dtm[row, col] != nodata_value)
+                            {
+                                dtm[row, col] += ero_slid_m[row, col] + sed_slid_m[row, col];
+                                dtmchange_m[row, col] += ero_slid_m[row, col] + sed_slid_m[row, col];
+                                soildepth_m[row, col] = total_soil_thickness(row, col);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Writes vertically lumped rasters for mineral texture and OM, plus key landslide inputs.

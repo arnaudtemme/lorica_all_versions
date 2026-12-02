@@ -6518,11 +6518,16 @@ namespace LORICA4
                         if (landslide_active)
                         {
                             conv_fac = 4;        // multiple flow conversion factor
-                            specific_area[0] = Convert.ToDouble(soildata.specific_area_coarse_textbox.Text);
-                            specific_area[1] = Convert.ToDouble(soildata.specific_area_sand_textbox.Text);
-                            specific_area[2] = Convert.ToDouble(soildata.specific_area_silt_textbox.Text);
-                            specific_area[3] = Convert.ToDouble(soildata.specific_area_clay_textbox.Text);
-                            specific_area[4] = Convert.ToDouble(soildata.specific_area_fine_clay_textbox.Text);
+                            try { specific_area[0] = Convert.ToDouble(soildata.specific_area_coarse_textbox.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter specific area coarse is not valid"); }
+                            try { specific_area[1] = Convert.ToDouble(soildata.specific_area_sand_textbox.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter specific area sand is not valid"); }
+                            try { specific_area[2] = Convert.ToDouble(soildata.specific_area_silt_textbox.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter specific area silt is not valid"); }
+                            try { specific_area[3] = Convert.ToDouble(soildata.specific_area_clay_textbox.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter specific area clay is not valid"); }
+                            try { specific_area[4] = Convert.ToDouble(soildata.specific_area_fine_clay_textbox.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter specific area fine clay is not valid"); }
                         }
 
                         //Bio Weathering PARAMETERS
