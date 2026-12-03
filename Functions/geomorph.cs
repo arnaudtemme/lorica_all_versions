@@ -2706,6 +2706,11 @@ namespace LORICA4
             //runout ratio in horizontal meters covered by the deposit PER vertical meters of the eroding part of a landslide. Ratio is static, hordist can grow and shrink repeatedly with topography
             try { runout_ratio = Convert.ToDouble(runout_ratio_textbox.Text); }  //AleG
             catch { Debug.WriteLine("invalid value for runout ratio, using safety value of " + runout_ratio); }
+            if (runout_ratio < 0.2 || runout_ratio > 2)
+            {
+                Debug.WriteLine("runout ratio " + runout_ratio + " outside allowed range [0.2, 2], using safety value of 0.4");
+                runout_ratio = 0.4;
+            }
 
             
             double LS_conv_fac = 1.75; // determines how much eroding material is distributed sideways

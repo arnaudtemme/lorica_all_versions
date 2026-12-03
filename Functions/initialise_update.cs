@@ -1233,9 +1233,9 @@ namespace LORICA4
                         if (check_time_rain.Checked)
                         {
                             corrected_t = t;
-                            while (corrected_t > rainfall_record.Length) { corrected_t -= rainfall_record.Length; }
+                            while (rainfall_record.Length > 0 && corrected_t >= rainfall_record.Length) { corrected_t -= rainfall_record.Length; }
 
-                            rain_value_m = 0.001 * rainfall_record[corrected_t]; //from mm (in record) to m (LORICA)   
+                            if (rainfall_record != null && rainfall_record.Length > 0) { rain_value_m = 0.001 * rainfall_record[corrected_t]; } //from mm (in record) to m (LORICA)   
                                                                                  // mvdm -1 weggehaald van corrected_t, leidde tot OutOfRange errors
                                                                                  // changed rain[row, col] to rain_value_m, due to errors, this is not spatial, but temporal variation
                                                                                  //this should be improved for when rainfall is not also spatially variable //ArT
@@ -1243,14 +1243,14 @@ namespace LORICA4
                         if (check_time_infil.Checked)
                         {
                             corrected_t = t;
-                            while (corrected_t > infil_record.Length) { corrected_t -= infil_record.Length; }
-                            infil_value_m = 0.001 * infil_record[corrected_t];
+                            while (infil_record.Length > 0 && corrected_t >= infil_record.Length) { corrected_t -= infil_record.Length; }
+                            if (infil_record != null && infil_record.Length > 0) { infil_value_m = 0.001 * infil_record[corrected_t]; }
                         }
                         if (check_time_evap.Checked)
                         {
                             corrected_t = t;
-                            while (corrected_t > evap_record.Length) { corrected_t -= evap_record.Length; }
-                            evap_value_m = 0.001 * evap_record[corrected_t];
+                            while (evap_record.Length > 0 && corrected_t >= evap_record.Length) { corrected_t -= evap_record.Length; }
+                            if (evap_record != null && evap_record.Length > 0) { evap_value_m = 0.001 * evap_record[corrected_t]; }
                         }
 
                         if (annual_output_checkbox.Checked)

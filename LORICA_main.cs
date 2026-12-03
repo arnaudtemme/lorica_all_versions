@@ -6537,6 +6537,14 @@ namespace LORICA4
                             catch { input_data_error = true; MessageBox.Show("value for parameter specific area clay is not valid"); }
                             try { specific_area[4] = Convert.ToDouble(soildata.specific_area_fine_clay_textbox.Text); }
                             catch { input_data_error = true; MessageBox.Show("value for parameter specific area fine clay is not valid"); }
+                            double runout_ratio_start = 0.4;
+                            try { runout_ratio_start = Convert.ToDouble(runout_ratio_textbox.Text); }
+                            catch { input_data_error = true; MessageBox.Show("value for parameter runout ratio is not valid"); }
+                            if (runout_ratio_start < 0.2 || runout_ratio_start > 2)
+                            {
+                                input_data_error = true;
+                                MessageBox.Show("runout ratio must be between 0.2 and 2");
+                            }
                         }
 
                         //Bio Weathering PARAMETERS
