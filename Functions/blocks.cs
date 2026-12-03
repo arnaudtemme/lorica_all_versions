@@ -15,7 +15,7 @@ namespace LORICA4
             //by a certain margin > 1 (I imagine)
             //Debug.WriteLine(" started breaking hard layer");
             //Debug.WriteLine(" Current number of blocks is " + Blocklist.Count);
-            Random location_gen = new Random(t); // t as random seed to get deterministic results
+            Random location_gen = rand; // t as random seed to get deterministic results
             for (int hrd_lyr = 0; hrd_lyr < nhardlayers; hrd_lyr++)
             {
                 for (int row = 0; row < nr; row++)
@@ -84,7 +84,7 @@ namespace LORICA4
         {
             //blocks are cubic and weather smaller as a function of surface area (size squared)
             if (diagnostic_mode == 1) { Debug.WriteLine(" starting block weathering"); }
-            Random location_gen = new Random(t); // t as random seed to get deterministic results
+            Random location_gen = rand; // t as random seed to get deterministic results
             if (Blocklist.Count > 0)
             {
                 int index = 0;
@@ -142,7 +142,7 @@ namespace LORICA4
             // In reality, it probably should because more blocks, less space, more bunching up of regolith, more roll
             // That can later be solved by taking dz_source or dz_sink DIV (1-blockcover) in creep calculations.
             if (diagnostic_mode == 1) { Debug.WriteLine(" starting block movement"); }
-            Random location_gen = new Random(t);
+            Random location_gen = rand;
             //Debug.WriteLine(" starting block movement");
             List<Block> removelist = new List<Block>();
             if (Blocklist.Count > 0)

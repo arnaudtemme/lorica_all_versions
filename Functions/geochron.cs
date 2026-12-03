@@ -9,15 +9,13 @@ namespace LORICA4
     {
 
         #region Geochronology code
-        Random randOslRandomLayer = new Random(123);
-        Random randOslLayerMixing = new Random(123);
 
         int returnRandomLayer(double[] probabilities)
         {
             for (int i = 1; i < probabilities.Length; i++) { probabilities[i] = probabilities[i] + probabilities[i - 1]; } // cumulate and
             for (int i = 0; i < probabilities.Length; i++) { probabilities[i] /= probabilities[probabilities.Length - 1]; } // normalize probabilities
 
-            double prob = randOslRandomLayer.Next(0, 1000) / 1000.0; // determine probability
+            double prob = rand.Next(0, 1000) / 1000.0; // determine probability
 
             for (int i = 0; i < probabilities.Length; i++)
             {
@@ -78,7 +76,7 @@ namespace LORICA4
                                 if (bleached_depth_m > 0)
                                 {
                                     // Chance of bleaching                          
-                                    if ((randOslLayerMixing.Next(0, 100000000) < P_bleaching_int ? 1 : 0) == 1) // if grain is exposed to daylight
+                                    if ((rand.Next(0, 100000000) < P_bleaching_int ? 1 : 0) == 1) // if grain is exposed to daylight
                                     {
                                         OSL_grainages[row, col, layer][ind] = 0; // bleach grain
                                         OSL_surfacedcount[row, col, layer][ind] += 1; // add 1 to the number of times the grain has surfaced and has been bleached
@@ -138,7 +136,7 @@ namespace LORICA4
 
                 for (int osl_i = 0; osl_i < ages_from.Length; osl_i++) // check for every possibly outgoing grain if it moves
                 {
-                    int chance_next = randOslLayerMixing.Next(0, 1000000000);
+                    int chance_next = rand.Next(0, 1000000000);
                     if ((chance_next < P_transfer ? 1 : 0) == 1) // if grain gets transported
                     {
                         ages_from_transfer.Add(ages_from[osl_i]);
@@ -173,7 +171,7 @@ namespace LORICA4
                 for (int osl_i = 0; osl_i < ages_to.Length; osl_i++) // check for every possibly outgoing grain if it moves
                 {
 
-                    if ((randOslLayerMixing.Next(0, P_transfer) < 1 ? 1 : 0) == 1) // if grain gets transported
+                    if ((rand.Next(0, P_transfer) < 1 ? 1 : 0) == 1) // if grain gets transported
                     {
                         ages_to_transfer.Add(ages_to[osl_i]);
                         ages_to_transfer_su.Add(ages_to_su[osl_i]);
@@ -302,7 +300,7 @@ namespace LORICA4
                 if (indices.Length > 0)
                 {
                     for (int ii = 0; ii < indices.Length; ii++) { indices[ii] = ii; } // fill them with numbers
-                    indices = indices.OrderBy(x => randOslLayerMixing.Next()).ToArray(); // shuffle the array
+                    indices = indices.OrderBy(x => rand.Next()).ToArray(); // shuffle the array
                     int[] indices_da = new int[indices.Length]; // create new indice arrays for the other age properties
                     int[] indices_su = new int[indices.Length];
                     for (int ii = 0; ii < indices.Length; ii++) { indices_da[ii] = indices[ii]; indices_su[ii] = indices[ii]; } // copy the indices array
@@ -351,7 +349,7 @@ namespace LORICA4
                     var indices_to_be_removed = new List<Int32>();
                     for (int osl_i = 0; osl_i < grains_at_source_location.Count; osl_i++)
                     {
-                        if ((randOslLayerMixing.Next(0, 10000) < P_transfer ? 1 : 0) == 1) // if grain gets eroded
+                        if ((rand.Next(0, 10000) < P_transfer ? 1 : 0) == 1) // if grain gets eroded
                         {
                             // add to the transfer grains
                             grains_to_next_cell.Add(grains_at_source_location[osl_i]);
@@ -386,7 +384,7 @@ namespace LORICA4
                 var indices_to_be_removed = new List<Int32>();
                 for (int osl_i = 0; osl_i < grains_to_next_cell.Count; osl_i++)
                 {
-                    if ((randOslLayerMixing.Next(0, 10000) < P_transfer ? 1 : 0) == 1) // if grain gets deposited
+                    if ((rand.Next(0, 10000) < P_transfer ? 1 : 0) == 1) // if grain gets deposited
                     {
                         grains_at_source_location.Add(grains_to_next_cell[osl_i]);
                         grains_at_source_location_da.Add(0); // Add zero instead of age, because deposition age is reset after deposition

@@ -2773,7 +2773,6 @@ namespace LORICA4
                 // A: a landslide can initiate here (if crrain_mm_d < actual rainfall)
                 // B: a landslide can continue (if there are already landslide deposits here, and the slope is steep enough )
                 // C: a landslide can deposit here ( if there are already ls deposits here, but the slope is not steep enough )
-                Random random = new Random();
                 double n = 1;
                 //alternatively, hardcode some fraction of variability on rain intensity from yr to yr
                 double daily_rain_as_frct_of_annual = Convert.ToDouble(text_ls_rel_rain_intens.Text);
@@ -4313,9 +4312,7 @@ namespace LORICA4
 
                 double[] tree_fall_mass, tree_fall_om;
                 double[,] tree_fall_frac;
-                Random rand = new Random(t); // t as a random seed
-                Random falldirection = new Random(t);
-                Random age_of_trees = new Random(t);
+                // all treefall draws below use the single seeded Random field (rand)
                 int P_fall = 1;
                 if (tf_frequency > 0)
                 {
@@ -4357,7 +4354,7 @@ namespace LORICA4
                                 fallen = true;
                                 treefall_count[row, col] += 1;
                                 // if (row == 0 & col == 5) { Debug.WriteLine("tf on t {0}", t); }
-                                int falldir = falldirection.Next(1, 9); // for now a random fall direction. This can be changed as a function of e.g. slope, aspect and dominant wind direction
+                                int falldir = rand.Next(1, 9); // for now a random fall direction. This can be changed as a function of e.g. slope, aspect and dominant wind direction
                                                                         // It appears that these factors don't have a dominant effect:https://doi.org/10.3159/10-RA-011.1 
                                                                         // trees can now fall in 8 directions, to all neighbouring cells. Depending on the distance to these cells, sediments will be redistributed.
                                                                         // neighbours:
@@ -4407,7 +4404,7 @@ namespace LORICA4
                                     Debug.WriteLine("err_tf1");
                                 }
                                 double W_m, D_m;
-                                int tree_age = age_of_trees.Next(0, age_a_max); // selects age between 0 and maximum age of tree, for growth model
+                                int tree_age = rand.Next(0, age_a_max); // selects age between 0 and maximum age of tree, for growth model
                                 if (tree_age <= growth_a_max)
                                 {
                                     W_m = W_m_max * (3 / 2 * tree_age / growth_a_max - 0.5 * Math.Pow((tree_age / growth_a_max), 3));

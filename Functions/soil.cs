@@ -1592,7 +1592,7 @@ namespace LORICA4
                                         {
                                             for (int ind = 0; ind < OSL_grainages[uphrow, uphcol, lay].Length; ind++)
                                             {
-                                                if ((randOslLayerMixing.Next(0, 10000) < P_mixing ? 1 : 0) == 1)
+                                                if ((rand.Next(0, 10000) < P_mixing ? 1 : 0) == 1)
                                                 {
                                                     mixedgrains.Add(OSL_grainages[uphrow, uphcol, lay][ind]);
                                                     mixedgrains_da.Add(OSL_depositionages[uphrow, uphcol, lay][ind]);
@@ -1616,7 +1616,7 @@ namespace LORICA4
                                     // make indices based on list lengths
                                     int[] indices = new int[mixedgrains.ToArray().Length];
                                     for (int ii = 0; ii < indices.Length; ii++) { indices[ii] = ii; }
-                                    indices = indices.OrderBy(x => randOslLayerMixing.Next()).ToArray();
+                                    indices = indices.OrderBy(x => rand.Next()).ToArray();
                                     int[] indices_da = new int[indices.Length];
                                     int[] indices_su = new int[indices.Length];
                                     for (int ii = 0; ii < indices.Length; ii++) { indices_da[ii] = indices[ii]; indices_su[ii] = indices[ii]; }
@@ -1792,7 +1792,7 @@ namespace LORICA4
                                     {
                                         for (int ind = 0; ind < OSL_grainages[uphrow, uphcol, lay].Length; ind++)
                                         {
-                                            if ((randOslLayerMixing.Next(0, 10000) < P_mixing ? 1 : 0) == 1)
+                                            if ((rand.Next(0, 10000) < P_mixing ? 1 : 0) == 1)
                                             {
                                                 mixedgrains.Add(OSL_grainages[uphrow, uphcol, lay][ind]);
                                                 mixedgrains_da.Add(OSL_depositionages[uphrow, uphcol, lay][ind]);
@@ -1816,7 +1816,7 @@ namespace LORICA4
                                 // make indices based on list lengths
                                 int[] indices = new int[mixedgrains.ToArray().Length];
                                 for (int ii = 0; ii < indices.Length; ii++) { indices[ii] = ii; }
-                                indices = indices.OrderBy(x => randOslLayerMixing.Next()).ToArray();
+                                indices = indices.OrderBy(x => rand.Next()).ToArray();
                                 int[] indices_da = new int[indices.Length];
                                 int[] indices_su = new int[indices.Length];
                                 for (int ii = 0; ii < indices.Length; ii++) { indices_da[ii] = indices[ii]; indices_su[ii] = indices[ii]; }

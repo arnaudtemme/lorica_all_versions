@@ -961,6 +961,12 @@ namespace LORICA4
         double chemical_weathering_constant, chem_weath_decay_depth_m, Cfour, Cfive, Csix, neoform_constant;
         double[] specific_area = new double[5];
 
+        // Single random seed for the whole model. Change this value in code (not in the interface)
+        // to get a different, but fully reproducible, run. Every random draw in the model uses the
+        // one Random instance below, so one seed fully determines a run.
+        static int random_seed = 1;
+        static Random rand = new Random(random_seed);
+
         //Clay translocation parameters
         double max_eluviation_kg_m2_y, Cclay, ct_depthdec;
 

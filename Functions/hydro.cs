@@ -396,7 +396,7 @@ namespace LORICA4
             double P_ann = rain_value_m;
             int T_ann = temp_value_C;
 
-            Random year_w = new Random(t); // t as random seed to get deterministic results
+            Random year_w = rand; // single seeded Random (see random_seed in LORICA_main.cs)
             int n_timeseries = year_w.Next(0, System.Convert.ToInt32(daily_n.Text));
             // n_timeseries = 5;
 
