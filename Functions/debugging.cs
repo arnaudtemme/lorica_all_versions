@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace LORICA4
 {
@@ -402,6 +404,113 @@ namespace LORICA4
                 return nodata_value;
             }
             return result;
+        }
+
+        // Estimates the RAM needed for the main model arrays at the current nr/nc/soil layers and warns
+        // the user with a MessageBox if that approaches the available physical memory.
+        // Called right after the DEM header (nr, nc, dx) has been read.
+        void check_memory_estimate()
+        {
+            int layers = max_soil_layers;
+            if (layers <= 0)
+            {
+                try { layers = int.Parse(textbox_max_soil_layers.Text); }
+                catch { layers = 10; }
+            }
+            if (layers <= 0) { layers = 10; }
+
+            double cells = (double)nr * (double)nc;
+            // big 3D/4D arrays in bytes: texture_kg is 4D, layerthickness/young_SOM/old_SOM/bulkdensity are 3D
+            double bytes_3d4d = cells * layers * (n_texture_classes + 4) * 8.0;
+            // plus roughly two dozen 2D double/int arrays
+            double bytes_2d = cells * 24 * 8.0;
+            double bytes_extra = 0;
+            if (CN_checkbox.Checked) { bytes_extra += cells * layers * n_cosmo * 8.0; }
+            if (OSL_checkbox.Checked) { bytes_extra += cells * layers * 3 * 4.0 * 8.0; } // jagged int arrays, rough
+            double estimate_gb = (bytes_3d4d + bytes_2d + bytes_extra) / 1e9;
+
+            MEMORYSTATUSEX mem = new MEMORYSTATUSEX();
+            mem.dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+            if (GlobalMemoryStatusEx(ref mem))
+            {
+                double avail_gb = mem.ullAvailPhys / 1e9;
+                Debug.WriteLine("memory estimate: model arrays need ~" + estimate_gb.ToString("F1") + " GB, available RAM " + avail_gb.ToString("F1") + " GB");
+                if (estimate_gb > avail_gb)
+                {
+                    MessageBox.Show("CRITICAL: this DEM (" + nr + " x " + nc + " cells, " + layers + " soil layers) needs roughly " + estimate_gb.ToString("F1") + " GB of RAM for the model arrays alone, but only about " + avail_gb.ToString("F1") + " GB is available on this machine.\r\nWindows will start paging to disk and the run will become extremely slow, and once the pagefile is exhausted too, the model will crash with OutOfMemoryException.\r\nDo NOT start this run here: use a smaller DEM, fewer soil layers, segment the landscape into parts, or run on a machine with more RAM.", "Memory critical", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                else if (estimate_gb > 0.75 * avail_gb)
+                {
+                    MessageBox.Show("Warning: this DEM (" + nr + " x " + nc + " cells, " + layers + " soil layers) needs roughly " + estimate_gb.ToString("F1") + " GB of RAM for the model arrays, but only about " + avail_gb.ToString("F1") + " GB is available.\r\nExpect heavy swapping and a major slowdown.\r\nConsider a smaller DEM, fewer soil layers, or segmenting the landscape into parts.", "Memory warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+
+            // decide once whether per-cell blocks will run in parallel, and tell the user
+            cell_layer_count = (long)nr * nc * layers;
+            if (cell_layer_count >= PARALLEL_MIN_CELL_LAYERS) { parallel_cellwise = true; }
+            else { parallel_cellwise = false; }
+            Debug.WriteLine("execution plan: parallel cell-wise blocks " + (parallel_cellwise ? "ON" : "OFF") + ", cell-layers=" + cell_layer_count + " (threshold " + PARALLEL_MIN_CELL_LAYERS + "), cores=" + Environment.ProcessorCount);
+            MessageBox.Show("Execution plan:\r\nParallel execution of cell-wise blocks: " + (parallel_cellwise ? "ENABLED" : "disabled (DEM too small to pay off") + "\r\nDEM: " + nr + " x " + nc + " cells x " + layers + " layers = " + cell_layer_count + " cell-layers (threshold " + PARALLEL_MIN_CELL_LAYERS + ")\r\nCores available: " + Environment.ProcessorCount, "Execution plan", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        class MEMORYSTATUSEX
+        {
+            public uint dwLength;
+            public uint dwMemoryLoad;
+            public ulong ullTotalPhys;
+            public ulong ullAvailPhys;
+            public ulong ullTotalPageFile;
+            public ulong ullAvailPageFile;
+            public ulong ullTotalVirtual;
+            public ulong ullAvailVirtual;
+            public ulong ullAvailExtendedVirtual;
+        }
+
+        // Math.Pow, but uses plain multiplications when the exponent is a small whole number
+        // (much faster; for those exponents the result equals repeated multiplication).
+        // Falls back to Math.Pow for any other exponent (e.g. 1.75), so it is safe for any user input.
+        static double PowFast(double x, double exponent)
+        {
+            if (exponent == Math.Floor(exponent) && exponent >= 1 && exponent <= 8)
+            {
+                switch ((int)exponent)
+                {
+                    case 1: return x;
+                    case 2: return x * x;
+                    case 3: return x * x * x;
+                    case 4: return x * x * x * x;
+                    case 5: { double x2 = x * x; return x2 * x2 * x; }
+                    case 6: { double x2 = x * x; return x2 * x2 * x2; }
+                    case 7: { double x2 = x * x; double x3 = x2 * x; return x3 * x2 * x2; }
+                    case 8: { double x2 = x * x; return x2 * x2 * x2 * x2; }
+                }
+            }
+            return Math.Pow(x, exponent);
+        }
+
+        // Runs a per-cell body over the whole grid. Uses Parallel.For when the grid is big enough
+        // for the parallelism to pay off (parallel_cellwise is set at startup from the DEM size);
+        // otherwise runs sequentially. Bodies must only write per-cell state (no shared scratch fields).
+        void run_cellwise(Action<int, int> body)
+        {
+            if (parallel_cellwise)
+            {
+                Parallel.For(0, nr, r =>
+                {
+                    for (int c = 0; c < nc; c++) { body(r, c); }
+                });
+            }
+            else
+            {
+                for (int r = 0; r < nr; r++)
+                {
+                    for (int c = 0; c < nc; c++) { body(r, c); }
+                }
+            }
         }
 
         bool search_nodataneighbour(int row, int col)

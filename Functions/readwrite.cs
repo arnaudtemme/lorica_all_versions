@@ -553,6 +553,7 @@ namespace LORICA4
                 nr = int.Parse(lineArray2[sp]);
 
                 Debug.WriteLine("DEM extent: nr = " + nr + " nc = " + nc);
+                check_memory_estimate();
 
                 lineArray2 = inputheader[2].Split(new char[] { ' ' });
                 sp = 1;

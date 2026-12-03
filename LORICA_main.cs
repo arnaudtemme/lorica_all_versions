@@ -181,6 +181,7 @@ namespace LORICA4
                     lay_young_SOM_in_transport_kg, // matrix with bulk density values [g/cm3];
                     sat_bd_kg_m3,                // saturated bd for row,col,layer
                     peak_friction_angle_radians,
+                    tan_friction_angle,       // precomputed Math.Tan of peak_friction_angle_radians, per cell/layer
                     Cohesion_factor,              // matrix with combined cohesion [-] values
                     root_cohesion_kPa,
                     soil_cohesion_kPa,
@@ -966,6 +967,12 @@ namespace LORICA4
         // one Random instance below, so one seed fully determines a run.
         static int random_seed = 1;
         static Random rand = new Random(random_seed);
+
+        // Parallel execution of cell-wise blocks: decided once at startup from the DEM size
+        // (see check_memory_estimate). Below this many cell-layers, Parallel.For overhead is not worth it.
+        static long cell_layer_count = 0;
+        static bool parallel_cellwise = false;
+        const long PARALLEL_MIN_CELL_LAYERS = 50000;
 
         //Clay translocation parameters
         double max_eluviation_kg_m2_y, Cclay, ct_depthdec;
@@ -6215,6 +6222,7 @@ namespace LORICA4
                     soil_cohesion_kPa = new double[nr, nc, max_soil_layers];
                     sat_bd_kg_m3 = new double[nr, nc,max_soil_layers];
                     peak_friction_angle_radians = new double[nr, nc, max_soil_layers];
+                    tan_friction_angle = new double[nr, nc, max_soil_layers];
                     //resid_friction_angle_radians = new double[nr, nc, max_soil_layers];  //currently unused
                     ero_slid_m = new double[nr, nc];
                     remaining_vertical_size_m = new double[nr, nc];

@@ -1149,7 +1149,7 @@ namespace LORICA4
                                                     if (dh > max_allowed_erosion - dh_tol) { max_allowed_erosion = dh - dh_tol; }  // we keep track of the minimum difference in current altitude between this cell and its highest lower neighbour - we will not erode it more, even if we would like to
 
                                                     dh /= d_x;
-                                                    dh = Math.Pow(dh, conv_fac);
+                                                    dh = PowFast(dh, conv_fac);
                                                     powered_slope_sum += dh;
                                                 }//end if dh  
                                             }//end if novalues
@@ -1179,7 +1179,7 @@ namespace LORICA4
                                                     if (dh > max_allowed_erosion - dh_tol) { max_allowed_erosion = dh - dh_tol; }  // we keep track of the minimum difference in current altitude between this cell and its highest lower neighbour - we will not erode it more, even if we would like to
 
                                                     dh /= d_x;
-                                                    dh = Math.Pow(dh, conv_fac);
+                                                    dh = PowFast(dh, conv_fac);
                                                     powered_slope_sum += dh;
                                                 }//end if dh  
                                             }//end if novalues
@@ -1204,7 +1204,7 @@ namespace LORICA4
                                             if (dh > 0)
                                             {// i j is a lower neighbour
                                                 dh /= d_x;                      // dh is now equal to slope
-                                                dh = Math.Pow(dh, conv_fac);            // dh is nu de helling tot de macht conv fac
+                                                dh = PowFast(dh, conv_fac);            // dh is nu de helling tot de macht conv fac
                                                 powered_slope_sum += dh;
                                             } // end if lower nb
                                         } //end if nb not within depression
@@ -1286,7 +1286,7 @@ namespace LORICA4
                                                     // In future, the Hjülstrom diagram can be used to give texture-dependent erosion thresholds (or selectivity)
 
                                                     dh /= d_x;  //dh is now slope
-                                                    fraction = Math.Pow(dh, conv_fac) / powered_slope_sum;
+                                                    fraction = PowFast(dh, conv_fac) / powered_slope_sum;
                                                     if (waterflow_m3[row, col] < 0) { waterflow_m3[row, col] = 0; }    // this can have happened if water enters a drier zone in the landscape
                                                     flow_between_cells_m3_per_m = fraction * waterflow_m3[row, col] / dx;
                                                     if (depression[row + i, col + j] == 0)
@@ -1568,7 +1568,7 @@ namespace LORICA4
                         Ksat_m_d[row, col, lay] = nodata_value;
                         sat_bd_kg_m3[row, col, lay] = nodata_value;
                         Cohesion_factor[row, col, lay] = nodata_value;
-                        peak_friction_angle_radians[row, col, lay] = nodata_value;
+                        peak_friction_angle_radians[row, col, lay] = nodata_value; tan_friction_angle[row, col, lay] = nodata_value;
                         //resid_friction_angle_radians[row, col, lay] = nodata_value;
                     } //for
                 }
@@ -1585,17 +1585,16 @@ namespace LORICA4
             // soil friction angle is in units of degrees, from : https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2021GL095311
             // but we must move into radians for the other calculations
             // note that the pdf parameters are hard-coded here and not accessible from the interface
-            double specific_surface_area_m2_g;
-            double min_frict_angle, max_frict_angle, reference_SSA_m2_g, parameter_n;
-            double n_exponent = 0;
-            double fcoarse, fsand, fsilt, fclay, ffineclay;
-            double peak_friction_angle_degrees = 0;
-            //double resid_friction_angle_degrees = 0;
-
-            for (int row = 0; row < nr; row++)
+            run_cellwise((row, col) =>
             {
-                for (int col = 0; col < nc; col++)
-                {
+                    // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                    double specific_surface_area_m2_g;
+                    double min_frict_angle, max_frict_angle, reference_SSA_m2_g, parameter_n;
+                    double n_exponent = 0;
+                    double fcoarse, fsand, fsilt, fclay, ffineclay;
+                    double peak_friction_angle_degrees = 0;
+                    //double resid_friction_angle_degrees = 0;
+
                     if (dtm[row, col] != nodata_value)
                     {
                         for (int lay = 0; lay < max_soil_layers; lay++)
@@ -1614,6 +1613,7 @@ namespace LORICA4
                                 min_frict_angle = 8; max_frict_angle = 32; reference_SSA_m2_g = 25; parameter_n = 2.7; n_exponent = -(1 / parameter_n) - 1;
                                 peak_friction_angle_degrees = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
                                 peak_friction_angle_radians[row, col, lay] = peak_friction_angle_degrees / 180 * Math.PI;
+                                tan_friction_angle[row, col, lay] = Math.Tan(peak_friction_angle_radians[row, col, lay]);
                                 //for residual:
                                 //min_frict_angle = 3.7; max_frict_angle = 30; reference_SSA_m2_g = 25; parameter_n = 3.0; n_exponent = -(1 / parameter_n) - 1;
                                 //resid_friction_angle = min_frict_angle + (max_frict_angle - min_frict_angle) * Math.Pow(1 + Math.Pow(specific_surface_area_m2_g / reference_SSA_m2_g, parameter_n), n_exponent);
@@ -1621,7 +1621,7 @@ namespace LORICA4
                             }
                             else
                             {
-                                peak_friction_angle_radians[row, col, lay] = nodata_value;
+                                peak_friction_angle_radians[row, col, lay] = nodata_value; tan_friction_angle[row, col, lay] = nodata_value;
                                 //resid_friction_angle_radians[row, col, lay] = nodata_value;
                             }
                         }
@@ -1630,12 +1630,11 @@ namespace LORICA4
                     {
                         for (int lay = 0; lay < max_soil_layers; lay++)
                         {
-                            peak_friction_angle_radians[row, col, lay] = nodata_value;
+                            peak_friction_angle_radians[row, col, lay] = nodata_value; tan_friction_angle[row, col, lay] = nodata_value;
                             //resid_friction_angle_radians[row, col, lay] = nodata_value;
                         }
                     }
-                }
-            }
+            });
         }
 
         void calc_cohesion_factor()
@@ -1652,10 +1651,8 @@ namespace LORICA4
             // the friction-angle pdf parameters, pending calibration.
             double root_decay_depth_m = Convert.ToDouble(root_coh_depth_decay_box.Text); 
 
-            for (int row = 0; row < nr; row++)
+            run_cellwise((row, col) =>
             {
-                for (int col = 0; col < nc; col++)
-                {
                     if (dtm[row, col] != nodata_value)
                     {
                         double currentdepth_m = 0.0;
@@ -1690,20 +1687,18 @@ namespace LORICA4
                             root_cohesion_kPa[row, col, lay] = nodata_value;
                         }
                     }
-                }
-            }
+            });
         }
 
         void calc_Ksats()
         {
-            double Ks_m_d;
-            for (int row = 0; row < nr; row++)
+            run_cellwise((row, col) =>
             {
-                for (int col = 0; col < nc; col++)
-                {
+                    // scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                    double Ks_m_d;
                     if (dtm[row, col] != nodata_value)
                     {
-                        double slope_rad = calc_slope_stdesc(row, col);
+                        double slope_rad = stslope_radians[row, col];
                         double cos_slope_rad = Math.Cos(slope_rad);
 
                         double currentdepth_m = 0.0;
@@ -1785,8 +1780,7 @@ namespace LORICA4
                             Ksat_m_d[row, col, lay] = nodata_value;
                         }
                     }
-                }
-            }
+            });
         }
 
         void calc_saturated_density(double particle_density_kg_m3)
@@ -1797,12 +1791,10 @@ namespace LORICA4
             //we'll do this for each layer individually
             const double water_density_kg_m3 = 1000.0; //kg/m3
 
-            for (int row = 0; row < nr; row++)
+            run_cellwise((row, col) =>
             {
-                for (int col = 0; col < nc; col++)
+                for (int lay = 0; lay < max_soil_layers; lay++)
                 {
-                    for (int lay = 0; lay < max_soil_layers; lay++)
-                    {
                         if (dtm[row, col] == nodata_value) { sat_bd_kg_m3[row, col, lay] = nodata_value; continue; }
 
                         double locallayerthickness_m = layerthickness_m[row, col, lay];
@@ -1823,8 +1815,7 @@ namespace LORICA4
                             Debug.WriteLine(" Saturated BD is NaN at " + row + " " + col);            
                         }*/
                     }
-                }
-            }
+            });
         }
 
         void calc_cohesion_factor_cumulative()
@@ -1838,18 +1829,16 @@ namespace LORICA4
             // Must run after calc_saturated_density and calc_cohesion_factor.
             const double g_constant = 9.807;
 
-            for (int row = 0; row < nr; row++)
+            run_cellwise((row, col) =>
             {
-                for (int col = 0; col < nc; col++)
-                {
                     if (dtm[row, col] == nodata_value)
                     {
                         for (int lay = 0; lay < max_soil_layers; lay++)
                             Cohesion_factor[row, col, lay] = nodata_value;
-                        continue;
                     }
-
-                    double cos_slope_rad = Math.Cos(calc_slope_stdesc(row, col));
+                    else
+                    {
+                    double cos_slope_rad = Math.Cos(stslope_radians[row, col]);
                     double cum_thick_vertical_m = 0.0;
                     double cum_mass_per_area_kg_m2 = 0.0; // sum of rho_sat_i * h_i
                     bool broken = false;
@@ -1887,8 +1876,8 @@ namespace LORICA4
                         // kPa / (m * t/m3 * m/s2) -> dimensionless
                         Cohesion_factor[row, col, lay] = numerator_kPa / (h_perp_m * (rho_sat_mean_kg_m3 / 1000.0) * g_constant);
                     }
-                }
-            }
+                    }
+            });
         }
 
         double store_slid_mass_mix1(double extra_slid_thickness_m, int donorrow, int donorcol)
@@ -2438,14 +2427,6 @@ namespace LORICA4
         {
             //Debug.WriteLine(" calculating critical rainfall amounts per cell");
             double particle_density_kg_m3 = 2700;
-            //first update all matrix values that we get from LORICA's state variables, using PTFs from literature
-            calc_friction_angles();
-            calc_Ksats();
-            calc_saturated_density(particle_density_kg_m3);
-            calc_cohesion_factor();
-            calc_cohesion_factor_cumulative();
-
-            double prel_ccrain_m_d;
             nb_ok = 0; nb_check = 0; all_grids = 0;
             maximum_allowed_deposition = large_negative_number; dh_tol = 0.00025;
             for (int row = 0; row < nr; row++)
@@ -2459,6 +2440,42 @@ namespace LORICA4
                     failure_depth_m[row, col] = nodata_value; 
                 }
             }
+            // steepest-descent slope per cell, computed once here and reused by the PTF updates and the Qcr pass below
+            run_cellwise((row, col) =>
+            {
+                if (dtm[row, col] != nodata_value)
+                {
+                    double dz_max_l = -1;
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        for (int j = -1; j <= 1; j++)
+                        {
+                            if ((row + i) >= 0 && (row + i) < nr && (col + j) >= 0 && (col + j) < nc && !((i == 0) && (j == 0)))
+                            {
+                                double dh_l = dtm[row, col] - dtm[row + i, col + j];
+                                double d_x_l = dx;
+                                if ((row != row + i) && (col != col + j)) { d_x_l = dx * Math.Sqrt(2); }
+                                if (dh_l > 0)
+                                {
+                                    dh_l /= d_x_l;
+                                    if (dh_l > dz_max_l) { dz_max_l = dh_l; }
+                                }
+                            }
+                        }
+                    }
+                    if (dz_max_l > 0) { stslope_radians[row, col] = Math.Atan(dz_max_l); }
+                    else { stslope_radians[row, col] = 0; }
+                }
+                else { stslope_radians[row, col] = 0; }
+            });
+
+            //first update all matrix values that we get from LORICA's state variables, using PTFs from literature
+            calc_friction_angles();
+            calc_Ksats();
+            calc_saturated_density(particle_density_kg_m3);
+            calc_cohesion_factor();
+            calc_cohesion_factor_cumulative();
+
             int runner;
             for (runner = number_of_data_cells - 1; runner >= 0; runner--)
             {           // the index is sorted from low to high values, but flow goes from high to low
@@ -2497,7 +2514,7 @@ namespace LORICA4
                                 }
                                 dh /= d_x;
                                 if (dh > dz_max) { dz_max = dh; direction = (i * 3 + 5 + j); }
-                                dh = Math.Pow(dh, conv_fac);
+                                dh = PowFast(dh, conv_fac);
                                 powered_slope_sum += dh;
                             }//end if
                         }//end if
@@ -2522,7 +2539,7 @@ namespace LORICA4
                                 if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
                                 slope_tan = dh / d_x;
                                 dh /= d_x;
-                                dh = Math.Pow(dh, conv_fac);
+                                dh = PowFast(dh, conv_fac);
                                 fraction = (dh / powered_slope_sum); // multiple flow
                                 frac_dis = (contributing_cells[row, col] * fraction);
                                 contributing_cells[row + i, col + j] += frac_dis;
@@ -2532,99 +2549,73 @@ namespace LORICA4
                 }//end for i
             }   // end for runner - now we know contributing area everywhere
 
-            // Calculation of steepest descent local slope, trying all 8 options, and then critical rainfall
-            for (row = 0; row < nr; row++)
+            // critical rainfall per cell, using the cached steepest-descent slope computed above
+            run_cellwise((row, col) =>
             {
-                for (col = 0; col < nc; col++)
+                if (dtm[row, col] != nodata_value)
                 {
-                    if (dtm[row, col] != nodata_value)
+                    if (stslope_radians[row, col] > 0)
                     {
-                        direction = 20; dz_max = -1;
-                        for (i = (-1); i <= 1; i++)
+                        double beta = stslope_radians[row, col];
+                        double sinb = Math.Sin(beta);
+                        double cosb = Math.Cos(beta);
+                        double tanb = Math.Tan(beta);
+
+                        double cum_KH = 0;      // sum of Ks * vertical thickness, layers 0..lay
+                        double cum_thick = 0;   // vertical thickness, layers 0..lay
+                        double cum_mass = 0;    // sum of rho_sat * thickness, layers 0..lay
+                        double best = 0; bool found = false; int best_lay = -1; double best_depth = nodata_value;
+
+                        for (int lay = 0; lay < max_soil_layers; lay++)
                         {
-                            for (j = (-1); j <= 1; j++)
+                            double th = layerthickness_m[row, col, lay];
+                            if (th <= 0.0) continue;
+                            if (Ksat_m_d[row, col, lay] == nodata_value || sat_bd_kg_m3[row, col, lay] == nodata_value) break; // column undefined from here down
+
+                            cum_KH += Ksat_m_d[row, col, lay] * th;
+                            cum_thick += th;
+                            cum_mass += sat_bd_kg_m3[row, col, lay] * th;
+
+                            double C_j = Cohesion_factor[row, col, lay];
+                            double phi_j = peak_friction_angle_radians[row, col, lay];
+                            if (C_j == nodata_value || phi_j == nodata_value) continue;
+
+                            double rho_mean = cum_mass / cum_thick;
+                            double T_j = cum_KH * cosb;   // m2/d; cos(slope) is applied here, as intended
+                            double tanphi_j = tan_friction_angle[row, col, lay];   // precomputed Math.Tan(phi_j)
+
+                            // inline SafeDiv equivalents (same operations and same fallback as SafeDiv, so bit-neutral output)
+                            double denom1 = contributing_cells[row, col] * dx * dx;
+                            double area_term = nodata_value;
+                            if (denom1 != 0 && !double.IsNaN(denom1) && !double.IsInfinity(denom1))
                             {
-                                dh = 000000;
-                                if (((row + i) >= 0) && ((row + i) < nr) && ((col + j) >= 0) && ((col + j) < nc) && !((i == 0) && (j == 0)))
-                                {
-                                    dh = (dtm[row, col] - dtm[row + i, col + j]);
-                                    if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
-                                    if (dh > 000000)
-                                    {// i j is a lower neighbour
-                                        dh /= d_x;
-                                        if (dh > dz_max) { dz_max = dh; direction = (i * 3 + 5 + j); }
-                                    }//end if
-                                }//end if
-                            }//end for
-                        }//end for
-                         //we now know the steepest local slope, and we have saved the direction that that is in, in the variable 'direct' 
-                         //now let's calculate critical rainfall
-                        for (i = (-1); i <= 1; i++)
-                        {
-                            for (j = (-1); j <= 1; j++)
+                                area_term = dx / denom1;
+                                if (double.IsNaN(area_term) || double.IsInfinity(area_term)) { area_term = nodata_value; }
+                            }
+                            double denom2 = tanphi_j * cosb;
+                            double fric_term = nodata_value;
+                            if (denom2 != 0 && !double.IsNaN(denom2) && !double.IsInfinity(denom2))
                             {
+                                fric_term = (sinb - C_j) / denom2;
+                                if (double.IsNaN(fric_term) || double.IsInfinity(fric_term)) { fric_term = nodata_value; }
+                            }
 
-                                dh = 000000;
-                                if (((row + i) >= 0) && ((row + i) < nr) && ((col + j) >= 0) && ((col + j) < nc) && !((i == 0) && (j == 0)))
-                                {
-                                    if (dtm[row + i, col + j] != nodata_value)
-                                    {
-                                        dh = (dtm[row, col] - dtm[row + i, col + j]);
-                                        if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
-                                        //the following line is a trick to ensure that only steepest descent directions are taken. "direction" was stored earlier as a calculation from i and j
-                                        if ((i * 3 + 5 + j) == direction)
-                                        { // steepest descent
-                                            stslope_radians[row, col] = Math.Atan(dh / d_x);
-                                            double sinb = Math.Sin(stslope_radians[row, col]);
-                                            double cosb = Math.Cos(stslope_radians[row, col]);
-                                            double tanb = Math.Tan(stslope_radians[row, col]);
+                            double q = T_j * sinb * area_term * (rho_mean / 1000) * (1 - fric_term);
 
-                                            double cum_KH = 0;      // sum of Ks * vertical thickness, layers 0..lay
-                                            double cum_thick = 0;   // vertical thickness, layers 0..lay
-                                            double cum_mass = 0;    // sum of rho_sat * thickness, layers 0..lay
-                                            double best = 0; bool found = false; int best_lay = -1; double best_depth = nodata_value;
+                            // same caps as before, per plane
+                            if (tanb <= C_j / cosb + (1 - (1000 / rho_mean)) * tanphi_j) continue; // stable even when fully saturated: no Qcr for this plane
+                            if (tanb > tanphi_j + C_j / cosb) q = 0;                              // unstable even when dry
 
-                                            for (int lay = 0; lay < max_soil_layers; lay++)
-                                            {
-                                                double th = layerthickness_m[row, col, lay];
-                                                if (th <= 0.0) continue;
-                                                if (Ksat_m_d[row, col, lay] == nodata_value || sat_bd_kg_m3[row, col, lay] == nodata_value) break; // column undefined from here down
+                            if (!found || q < best) { best = q; found = true; best_lay = lay; best_depth = cum_thick; }
+                        }
 
-                                                cum_KH += Ksat_m_d[row, col, lay] * th;
-                                                cum_thick += th;
-                                                cum_mass += sat_bd_kg_m3[row, col, lay] * th;
-
-                                                double C_j = Cohesion_factor[row, col, lay];
-                                                double phi_j = peak_friction_angle_radians[row, col, lay];
-                                                if (C_j == nodata_value || phi_j == nodata_value) continue;
-
-                                                double rho_mean = cum_mass / cum_thick;
-                                                double T_j = cum_KH * cosb;   // m2/d; cos(slope) is applied here, as intended
-
-                                                // same formula as before, with the layer-group values for plane 'lay'
-                                                double q = T_j * sinb
-                                                    * SafeDiv(dx, contributing_cells[row, col] * dx * dx, "Qcr contributing area")
-                                                    * (rho_mean / 1000)
-                                                    * (1 - SafeDiv(sinb - C_j, Math.Tan(phi_j) * cosb, "Qcr friction term"));
-
-                                                // same caps as before, per plane
-                                                if (tanb <= C_j / cosb + (1 - (1000 / rho_mean)) * Math.Tan(phi_j)) continue; // stable even when fully saturated: no Qcr for this plane
-                                                if (tanb > Math.Tan(phi_j) + C_j / cosb) q = 0;                              // unstable even when dry
-
-                                                if (!found || q < best) { best = q; found = true; best_lay = lay; best_depth = cum_thick; }
-                                            }
-
-                                            crrain_m_d[row, col] = found ? best : nodata_value;   // nodata = stable at every depth-plane
-                                            failure_layer[row, col] = best_lay;
-                                            failure_depth_m[row, col] = best_depth;
-                                        }
-                                    }
-                                }//end if
-                            }//end for
-                        }//end for
-                    } // end no data loop
-                } // end for
-            } // end for 
+                        if (found) { crrain_m_d[row, col] = best; }   // nodata = stable at every depth-plane
+                        else { crrain_m_d[row, col] = nodata_value; }
+                        failure_layer[row, col] = best_lay;
+                        failure_depth_m[row, col] = best_depth;
+                    }
+                }
+            }); 
 
             //if (t %5 == 0 && t > 0) //AleG  // debug raster dumps disabled
             {
@@ -2872,7 +2863,7 @@ namespace LORICA4
                                             slope_tan = dh / d_x;
                                             if (slope_tan > minimum_slope_for_movement_tan) // only cells that are steeply enough under this cell, can be recipients
                                             {
-                                                double powered_slope = Math.Pow(slope_tan, LS_conv_fac);
+                                                double powered_slope = PowFast(slope_tan, LS_conv_fac);
                                                 powered_slope_sum += powered_slope;
                                             }
                                         }//end if
@@ -2898,7 +2889,7 @@ namespace LORICA4
                                             slope_tan = dh / d_x;
                                             if (slope_tan > minimum_slope_for_movement_tan)
                                             {
-                                                double powered_slope = Math.Pow(slope_tan, LS_conv_fac);
+                                                double powered_slope = PowFast(slope_tan, LS_conv_fac);
                                                 fraction = powered_slope / powered_slope_sum;
                                                 if (ls_mixingmode == 1)
                                                 {
@@ -3108,7 +3099,7 @@ namespace LORICA4
                                             {// i j is a lower neighbour (where by definition there has not yet been erosion)
                                                 if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
                                                 slope_tan = dh / d_x;
-                                                double powered_slope = Math.Pow(slope_tan, LS_conv_fac);
+                                                double powered_slope = PowFast(slope_tan, LS_conv_fac);
                                                 powered_slope_sum += powered_slope;
                                             }//end if
                                         }
@@ -3131,7 +3122,7 @@ namespace LORICA4
                                                 {// i j is a lower neighbour (where by definition there has not yet been erosion)
                                                     if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
                                                     slope_tan = dh / d_x;
-                                                    double powered_slope = Math.Pow(slope_tan, LS_conv_fac);
+                                                    double powered_slope = PowFast(slope_tan, LS_conv_fac);
                                                     double distribution_fraction = powered_slope / powered_slope_sum;
                                                     if (ls_mixingmode == 1)
                                                     {
@@ -3527,7 +3518,7 @@ namespace LORICA4
                                         {           // i j is a lower neighbour
                                             if (dh > dz_max) { dz_max = dh; }
                                             dh /= d_x;
-                                            // dh = Math.Pow(dh, conv_fac); MvdM tillage always with normal divergence, not accentuated by convergence factor
+                                            // dh = PowFast(dh, conv_fac); MvdM tillage always with normal divergence, not accentuated by convergence factor
                                             slope_sum += dh;
                                         }//end if
                                     }//end if novalues
@@ -3564,7 +3555,7 @@ namespace LORICA4
                                             if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
                                             slope = dh / d_x;
                                             dh /= d_x;
-                                            // dh = Math.Pow(dh, conv_fac); MvdM tillage always with normal divergence, not accentuated by convergence factor
+                                            // dh = PowFast(dh, conv_fac); MvdM tillage always with normal divergence, not accentuated by convergence factor
                                             fraction = (dh / slope_sum);
                                             // Tillage erosion calculation
                                             temptill = fraction * (tilc * slope * plough_depth) * dt;    // temptill is what we would like to till from r,c to r+i,c+j
@@ -3779,7 +3770,7 @@ namespace LORICA4
                                             if (dh > dhmax - dhe_tol) { dhmax = (dh - dhe_tol); }
                                             dh /= d_x;
                                             if (dh > dz_max) { dz_max = dh; }
-                                            dh = Math.Pow(dh, conv_fac);
+                                            dh = PowFast(dh, conv_fac);
                                             slope_sum += dh;
                                         }//end if
                                     }//end if novalues
@@ -3853,7 +3844,7 @@ namespace LORICA4
                                                 if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
                                                 slope = dh / d_x;
                                                 dh /= d_x;
-                                                dh = Math.Pow(dh, conv_fac);
+                                                dh = PowFast(dh, conv_fac);
                                                 fraction = (dh / slope_sum);
                                                 tempcreep_kg = fraction * local_creep_kg * slope * 100; //MM develop. Original function was fraction*slope*diffusivity. Do I need to add slope in calculations?
 

@@ -85,14 +85,14 @@ namespace LORICA4
 
             try
             {
-                for (int row = 0; row < nr; row++)
+                double[,] phys_weathered_cell_kg = new double[nr, nc];
+
+                run_cellwise((row, col) =>
                 {
-                    for (int col = 0; col < nc; col++)
-                    {
                         // If proglacial mode is on, skip glacier cells
                         if (ck_Proglacial_checkbox && glacier_cell[row, col] != 0)
                         {
-                            continue;
+                            return; // skip this cell (was 'continue' of the old col loop)
                         }
 
                         double depth = 0.0;
@@ -180,7 +180,7 @@ namespace LORICA4
                                     texture_kg[row, col, layer, 3] += delta;
                                 }
 
-                                total_phys_weathered_mass_kg += delta;
+                                phys_weathered_cell_kg[row, col] += delta;
 
                                 // Sanity checks and clamping for negatives/tiny values
                                 double src = texture_kg[row, col, layer, tex_class];
@@ -221,6 +221,14 @@ namespace LORICA4
                             // Advance depth by this layer thickness
                             depth += thick;
                         }
+                });
+
+                // serial, deterministic sum of the per-cell weathered mass into the total
+                for (int r2 = 0; r2 < nr; r2++)
+                {
+                    for (int c2 = 0; c2 < nc; c2++)
+                    {
+                        total_phys_weathered_mass_kg += phys_weathered_cell_kg[r2, c2];
                     }
                 }
 
@@ -257,16 +265,14 @@ namespace LORICA4
             // Not all of the coarse material weathers into silt, a certain fraction is lost to dissolution (90%).
 
             int cells = nr * nc;
-            int layer, tex_class;
-            double depth;
             try
             {
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
-
-                    //Parallel.For(0, nc-1, col =>                    //we should paralellize over cols. Problem so far seems to be that the nc-1 or layer limit is exceeded
+                run_cellwise((row, col) =>
                     {
+                        // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                        int layer, tex_class;
+                        double depth;
+                        double weathered_mass_kg; // shadows the class field; per-cell value
                         int tempcol = col;
                         //Code here is executed in parallel as much as possible for different soils in different places. 
                         //Main assumption: soils affect each other only through their surface interactions and not e.g. through throughflow
@@ -288,8 +294,7 @@ namespace LORICA4
                                 depth += layerthickness_m[row, tempcol, templayer];
                             }
                         }
-                    }  //);
-                }
+                    });
             }
             catch { Debug.WriteLine(" Soil physical weathering calculation threw an exception"); }
 
@@ -300,17 +305,14 @@ namespace LORICA4
             //tricks the deposition process by playing with tillage fields. Tillage shoudl be ON - but with zero par values.
             try
             {
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                run_cellwise((row, col) =>
                     {
                         if (tillfields[row, col] == 1)
                         {
                             //deposition in kg/m2/y is 0.063 
                             texture_kg[row, col, 0, 1] += 0.063 * dx * dx;
                         }
-                    }
-                }
+                    });
 
             }
             catch { }
@@ -323,14 +325,16 @@ namespace LORICA4
             bool ck_total_chem_weath_checkbox = timeseries.total_chem_weath_checkbox.Checked;
             bool ck_total_fine_formed_checkbox = timeseries.total_fine_formed_checkbox.Checked;
             int cells = nr * nc;
-            int layer, tex_class;
-            double depth, weathered_mass_kg, total_weath_mass, fraction_neoform;
             total_chem_weathered_mass_kg = 0;
             total_fine_neoformed_mass_kg = 0;
-            for (row = 0; row < nr; row++)
-            {
-                for (col = 0; col < nc; col++)
+            if (Csix > Cfive) { Csix = Cfive; } // hoisted out of the per-cell loop (idempotent parameter fix-up)
+            double[,] chem_weathered_cell_kg = new double[nr, nc];
+            double[,] fine_neoformed_cell_kg = new double[nr, nc];
+            run_cellwise((row, col) =>
                 {
+                    // scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                    int layer, tex_class;
+                    double depth, weathered_mass_kg, total_weath_mass, fraction_neoform;
                     //Main assumption: soils affect each other only through their surface interactions and not e.g. through throughflow
                     depth = 0; total_weath_mass = 0;
                     if (ck_Proglacial_checkbox)
@@ -352,7 +356,7 @@ namespace LORICA4
                                         //Debug.WriteLine(" weath mass for layer " + layer + " class " + tex_class + " is " + weathered_mass_kg + " " + Math.Exp(-Cthree * depth));
                                         // note that the chem_weath constant is in kg/m2 mineral surface / y (in contrast to the original value from Salvador Blanes (mol/m2 mineral/s)
                                         if (weathered_mass_kg > texture_kg[row, col, layer, tex_class]) { weathered_mass_kg = texture_kg[row, col, layer, tex_class]; }
-                                        total_chem_weathered_mass_kg += weathered_mass_kg;
+                                        chem_weathered_cell_kg[row, col] += weathered_mass_kg;
                                         texture_kg[row, col, layer, tex_class] -= weathered_mass_kg;
 
                                         //the following code accounts for the change in average size of the weathered class, 
@@ -407,7 +411,7 @@ namespace LORICA4
                                     double z_star = layer_effective_dep_point_m(chem_weath_decay_depth_m,z_top,z_bottom);//AleG_june26
                                                                                                                          //fraction_neoform = neoform_constant * (Math.Exp(-Cfive * z_star) - Math.Exp(-Csix * z_star)); //AleG_june26 //when cfive and csix were inm-1
 
-                                    if (Csix > Cfive) { Csix = Cfive; } //AleG_june26
+                                    /* Csix fix-up hoisted above the cell loop */ //AleG_june26
                                     fraction_neoform =neoform_constant *(Math.Exp(-z_star / Cfive) - Math.Exp(-z_star / Csix)); //AleG_june26
 
                                     //fraction_neoform = neoform_constant * (Math.Exp(-Cfive * depth) - Math.Exp(-Csix * depth));
@@ -418,7 +422,7 @@ namespace LORICA4
                                     }
                                     if (ck_daily_water) { fraction_neoform *= waterfactor[row, col]; }
                                     texture_kg[row, col, layer, 4] += total_weath_mass * fraction_neoform;
-                                    total_fine_neoformed_mass_kg += total_weath_mass * fraction_neoform;
+                                    fine_neoformed_cell_kg[row, col] += total_weath_mass * fraction_neoform;
                                     total_weath_mass -= total_weath_mass * fraction_neoform;
                                     depth += layerthickness_m[row, col, layer];
                                 }
@@ -442,7 +446,7 @@ namespace LORICA4
                                     //Debug.WriteLine(" weath mass for layer " + layer + " class " + tex_class + " is " + weathered_mass_kg + " " + Math.Exp(-Cthree * depth));
                                     // note that the chem_weath constant is in kg/m2 mineral surface / y (in contrast to the original value from Salvador Blanes (mol/m2 mineral/s)
                                     if (weathered_mass_kg > texture_kg[row, col, layer, tex_class]) { weathered_mass_kg = texture_kg[row, col, layer, tex_class]; }
-                                    total_chem_weathered_mass_kg += weathered_mass_kg;
+                                    chem_weathered_cell_kg[row, col] += weathered_mass_kg;
                                     texture_kg[row, col, layer, tex_class] -= weathered_mass_kg;
 
                                     //the following code accounts for the change in average size of the weathered class, 
@@ -498,7 +502,7 @@ namespace LORICA4
                                 double z_star = layer_effective_dep_point_m(chem_weath_decay_depth_m, z_top, z_bottom);//AleG_june26
                                                                                                                        //fraction_neoform = neoform_constant * (Math.Exp(-Cfive * z_star) - Math.Exp(-Csix * z_star)); //AleG_june26 //when cfive and csix were inm-1
 
-                                if (Csix > Cfive) { Csix = Cfive; } //AleG_june26 
+                                /* Csix fix-up hoisted above the cell loop */ //AleG_june26 
                                 fraction_neoform = neoform_constant * (Math.Exp(-z_star / Cfive) - Math.Exp(-z_star / Csix)); //AleG_june26
                                 //fraction_neoform = neoform_constant * (Math.Exp(-Cfive * depth) - Math.Exp(-Csix * depth));
                                 
@@ -509,15 +513,24 @@ namespace LORICA4
                                 }
                                 if (ck_daily_water) { fraction_neoform *= waterfactor[row, col]; }
                                 texture_kg[row, col, layer, 4] += total_weath_mass * fraction_neoform;
-                                total_fine_neoformed_mass_kg += total_weath_mass * fraction_neoform;
+                                fine_neoformed_cell_kg[row, col] += total_weath_mass * fraction_neoform;
                                 total_weath_mass -= total_weath_mass * fraction_neoform;
                                 depth += layerthickness_m[row, col, layer];
                             }
                         }
                     }
 
+                });
+
+            // serial, deterministic sums of the per-cell accumulators
+            for (int r2 = 0; r2 < nr; r2++)
+            {
+                for (int c2 = 0; c2 < nc; c2++)
+                {
+                    total_chem_weathered_mass_kg += chem_weathered_cell_kg[r2, c2];
+                    total_fine_neoformed_mass_kg += fine_neoformed_cell_kg[r2, c2];
                 }
-            }  //);
+            }
                //timeseries
             if (ck_total_chem_weath_checkbox)
             {
@@ -544,27 +557,27 @@ namespace LORICA4
                 //then, per layer, we will exchange the required bioturbation kg with the surrounding layers. 
                 //Layers that are closer will exchange more than those that are further (regardless of whether they are deeper or closer to the surface)
 
-                double local_bioturbation_kg, layer_bioturbation_kg, interlayer_bioturbation_kg;
-                int layer, otherlayer;
-                double fine_otherlayer_mass, fine_layer_mass;
-                double total_soil_thickness_m;
-                double depth, otherdepth, distance;
                 total_mass_bioturbed_kg = 0;
-                double[,] temp_tex_som_kg = new double[max_soil_layers, 7]; // this will hold temporary changed values of texture until all bioturbation is done
-                double[] layer_0 = new double[7], layer_0_after = new double[7];
-#if DEBUG
-                double mass_top_before = 0, mass_top_after = 0;
-#endif
-#if DEBUG
-                double mass_soil_before = 0, mass_soil_after = 0;
-#endif
-                double total_BT_transport_kgm = 0;
-                double total_young_som_kg, total_old_som_kg;
-                //if (ck_CN_checkbox) { CN_before = total_CNs(); }
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                double[,] bioturbed_cell_kg = new double[nr, nc];
+                run_cellwise((row, col) =>
                     {
+                        // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                        double local_bioturbation_kg, layer_bioturbation_kg, interlayer_bioturbation_kg;
+                        int layer, otherlayer;
+                        double fine_otherlayer_mass, fine_layer_mass;
+                        double total_soil_thickness_m;
+                        double depth, otherdepth, distance;
+                        double[,] temp_tex_som_kg = new double[max_soil_layers, 7]; // this will hold temporary changed values of texture until all bioturbation is done
+                        double[] layer_0 = new double[7], layer_0_after = new double[7];
+#if DEBUG
+                        double mass_top_before = 0, mass_top_after = 0;
+#endif
+#if DEBUG
+                        double mass_soil_before = 0, mass_soil_after = 0;
+#endif
+                        double total_BT_transport_kgm = 0; // per-cell only, never read outside the cell
+                        double total_young_som_kg, total_old_som_kg;
+                        //if (ck_CN_checkbox) { CN_before = total_CNs(); }
                         if (ck_Proglacial_checkbox)
                         {
                             if (glacier_cell[row, col] != 1)
@@ -616,7 +629,7 @@ namespace LORICA4
 
                                     }
 
-                                    total_mass_bioturbed_kg += local_bioturbation_kg;
+                                    bioturbed_cell_kg[row, col] += local_bioturbation_kg;
 
                                     double[] fine_mass = new double[max_soil_layers];
                                     for (int kfm = 0; kfm < max_soil_layers; kfm++) { fine_mass[kfm] = total_layer_fine_earth_mass_kg(row, col, kfm); }
@@ -961,7 +974,7 @@ namespace LORICA4
 
                                 }
 
-                                total_mass_bioturbed_kg += local_bioturbation_kg;
+                                bioturbed_cell_kg[row, col] += local_bioturbation_kg;
 
                                 double[] fine_mass = new double[max_soil_layers];
                                 for (int kfm = 0; kfm < max_soil_layers; kfm++) { fine_mass[kfm] = total_layer_fine_earth_mass_kg(row, col, kfm); }
@@ -1268,10 +1281,17 @@ namespace LORICA4
                             } // end dtm!=nodata_value
                         }
 
-                    }// for col
-                } // end for row
+                    });
                   // if (findnegativetexture()) { Debugger.Break(); }
 
+                // serial, deterministic sum of the per-cell bioturbated mass
+                for (int r2 = 0; r2 < nr; r2++)
+                {
+                    for (int c2 = 0; c2 < nc; c2++)
+                    {
+                        total_mass_bioturbed_kg += bioturbed_cell_kg[r2, c2];
+                    }
+                }
                 if (ck_total_mass_bioturbed_checkbox)
                 {
                     timeseries_matrix[t, timeseries_order[27]] = total_mass_bioturbed_kg;
@@ -1293,27 +1313,27 @@ namespace LORICA4
             bool ck_total_mass_bioturbed_checkbox = timeseries.total_mass_bioturbed_checkbox.Checked;
             try
             {
-                double local_bioturbation_kg, layer_bioturbation_kg;
-                int layer;
-                double fine_layer_mass;
-                double total_soil_thickness_m;
-                double depth;
                 total_mass_bioturbed_kg = 0;
-                double[,] temp_tex_som_kg = new double[max_soil_layers, 7]; // this will hold temporary changed values of texture until all bioturbation is done
-                double[] layer_0 = new double[7], layer_0_after = new double[7];
-#if DEBUG
-                double mass_top_before = 0, mass_top_after = 0;
-#endif
-#if DEBUG
-                double mass_soil_before = 0, mass_soil_after = 0;
-#endif
-                double total_BT_transport_kgm = 0;
-                double bioturbated_fraction;
-                //if (ck_CN_checkbox) { CN_before = total_CNs(); }
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                double[,] bioturbed_cell_kg = new double[nr, nc];
+                run_cellwise((row, col) =>
                     {
+                    // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                    double local_bioturbation_kg, layer_bioturbation_kg;
+                    int layer;
+                    double fine_layer_mass;
+                    double total_soil_thickness_m;
+                    double depth;
+                    double[,] temp_tex_som_kg = new double[max_soil_layers, 7]; // this will hold temporary changed values of texture until all bioturbation is done
+                    double[] layer_0 = new double[7], layer_0_after = new double[7];
+#if DEBUG
+                    double mass_top_before = 0, mass_top_after = 0;
+#endif
+#if DEBUG
+                    double mass_soil_before = 0, mass_soil_after = 0;
+#endif
+                    double total_BT_transport_kgm = 0; // per-cell only, never read outside the cell
+                    double bioturbated_fraction;
+                    //if (ck_CN_checkbox) { CN_before = total_CNs(); }
 
                         if (ck_Proglacial_checkbox)
                         {
@@ -1340,7 +1360,7 @@ namespace LORICA4
                                         Debug.WriteLine("err_sbt1");
                                     }
 
-                                    total_mass_bioturbed_kg += local_bioturbation_kg;
+                                    bioturbed_cell_kg[row, col] += local_bioturbation_kg;
 
                                     depth = layerthickness_m[row, col, 0]; // start at layer 1
                                     for (layer = 1; layer < max_soil_layers; layer++)
@@ -1407,7 +1427,7 @@ namespace LORICA4
                                     Debug.WriteLine("err_sbt1");
                                 }
 
-                                total_mass_bioturbed_kg += local_bioturbation_kg;
+                                bioturbed_cell_kg[row, col] += local_bioturbation_kg;
 
                                 depth = layerthickness_m[row, col, 0]; // start at layer 1
                                 for (layer = 1; layer < max_soil_layers; layer++)
@@ -1450,10 +1470,17 @@ namespace LORICA4
 
                             } // end dtm!=nodata_value
                         }
-                    }// for col
-                } // end for row
+                    });
                   // if (findnegativetexture()) { Debugger.Break(); }
 
+                // serial, deterministic sum of the per-cell bioturbated mass
+                for (int r2 = 0; r2 < nr; r2++)
+                {
+                    for (int c2 = 0; c2 < nc; c2++)
+                    {
+                        total_mass_bioturbed_kg += bioturbed_cell_kg[r2, c2];
+                    }
+                }
                 if (ck_total_mass_bioturbed_checkbox)
                 {
                     timeseries_matrix[t, timeseries_order[19]] = total_mass_bioturbed_kg;
@@ -1953,9 +1980,7 @@ namespace LORICA4
                 calculate_TPI(7);
                 double a = -0.33;
                 double b = 28.33;
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                run_cellwise((row, col) =>
                     {
                         if (dtm[row, col] != nodata_value)
                         {
@@ -1972,8 +1997,7 @@ namespace LORICA4
                         litter_kg[row, col, 0] += .230 * (hornbeam_cover_fraction[row, col]); // Hornbeam
                         litter_kg[row, col, 1] += .403 * (1 - hornbeam_cover_fraction[row, col]); // Beech
                         }
-                    }
-                }
+                    });
             }
             catch { Debug.WriteLine(" Crash in litter cycle "); }
         }
@@ -1984,25 +2008,23 @@ namespace LORICA4
             bool ck_total_OM_input_checkbox = timeseries.total_OM_input_checkbox.Checked;
             try
             {
-                double local_OM_input_kg, layer_OM_input_kg;
-                double young_decomposition_rate, old_decomposition_rate;
-                double young_eff_dep_point_m, old_eff_dep_point_m;
-                //Debug.WriteLine("succesfully read parameters for soil SOM");
-                double depth;
-                double total_soil_thickness;
-                int layer;
                 total_OM_input_kg = 0;
+                double[,] om_input_cell_kg = new double[nr, nc];
 
 
                 if (NA_in_map(dtm) > 0 | NA_in_map(soildepth_m) > 0)
                 {
                     Debug.WriteLine("err_cc1");
                 }
-                for (row = 0; row < nr; row++)
-                {
-                    //Parallel.For(0, nc, i =>                    //we parallelize over cols
-                    for (col = 0; col < nc; col++)
+                run_cellwise((row, col) =>
                     {// update soil thickni
+                        // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                        double local_OM_input_kg, layer_OM_input_kg;
+                        double young_decomposition_rate, old_decomposition_rate;
+                        double young_eff_dep_point_m, old_eff_dep_point_m;
+                        double depth;
+                        double total_soil_thickness;
+                        int layer;
                         total_soil_thickness = 0;
                         if (ck_Proglacial_checkbox)
                         {
@@ -2016,7 +2038,7 @@ namespace LORICA4
                                     }
                                 }
                                 local_OM_input_kg = potential_OM_input * (1 - Math.Exp(- total_soil_thickness / OM_input_decay_depth_m)) * dx * dx * dt;
-                                total_OM_input_kg += local_OM_input_kg;
+                                om_input_cell_kg[row, col] += local_OM_input_kg;
                                 depth = 0;
 
                                 for (layer = 0; layer < max_soil_layers; layer++)
@@ -2079,7 +2101,7 @@ namespace LORICA4
                                 }
                             }
                             local_OM_input_kg = potential_OM_input * (1 - Math.Exp(-(total_soil_thickness/ OM_input_decay_depth_m))) * dx * dx * dt; //AleG_Apr26
-                            total_OM_input_kg += local_OM_input_kg;
+                            om_input_cell_kg[row, col] += local_OM_input_kg;
                             depth = 0;
 
                             for (layer = 0; layer < max_soil_layers; layer++)
@@ -2130,8 +2152,15 @@ namespace LORICA4
 
                             }
                         }
-                    }
+                    });
 
+                // serial, deterministic sum of the per-cell OM input
+                for (int r2 = 0; r2 < nr; r2++)
+                {
+                    for (int c2 = 0; c2 < nc; c2++)
+                    {
+                        total_OM_input_kg += om_input_cell_kg[r2, c2];
+                    }
                 }
                 if (ck_total_OM_input_checkbox)
                 {
@@ -2176,15 +2205,15 @@ namespace LORICA4
                 Iavg /= Icount;
             }
 
-            int layer;
-            double eluviated_kg, depth, CN_transport;
             total_fine_eluviated_mass_kg = 0;
+            double[,] eluviated_cell_kg = new double[nr, nc];
             try
             {
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                run_cellwise((row, col) =>
                     {
+                        // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                        int layer;
+                        double eluviated_kg, depth, CN_transport;
 
                         depth = 0;
 
@@ -2212,7 +2241,7 @@ namespace LORICA4
 
                                             if (eluviated_kg > texture_kg[row, col, layer, 4]) { eluviated_kg = texture_kg[row, col, layer, 4]; }
 
-                                            total_fine_eluviated_mass_kg += eluviated_kg;
+                                            eluviated_cell_kg[row, col] += eluviated_kg;
                                             texture_kg[row, col, layer, 4] -= eluviated_kg;
                                             texture_kg[row, col, layer + 1, 4] += eluviated_kg;
 
@@ -2261,7 +2290,7 @@ namespace LORICA4
 
                                         if (eluviated_kg > texture_kg[row, col, layer, 4]) { eluviated_kg = texture_kg[row, col, layer, 4]; }
 
-                                        total_fine_eluviated_mass_kg += eluviated_kg;
+                                        eluviated_cell_kg[row, col] += eluviated_kg;
                                         texture_kg[row, col, layer, 4] -= eluviated_kg;
                                         texture_kg[row, col, layer + 1, 4] += eluviated_kg;
 
@@ -2287,6 +2316,14 @@ namespace LORICA4
                                 }
                             }
                         }
+                    });
+
+                // serial, deterministic sum of the per-cell eluviated mass
+                for (int r2 = 0; r2 < nr; r2++)
+                {
+                    for (int c2 = 0; c2 < nc; c2++)
+                    {
+                        total_fine_eluviated_mass_kg += eluviated_cell_kg[r2, c2];
                     }
                 }
                 if (ck_total_fine_eluviated_checkbox)
@@ -2299,23 +2336,22 @@ namespace LORICA4
 
         void soil_clay_translocation_Jagercikova()
         {
-            double ct_adv0, ct_adv0_all, ct_dd, ct_dd_all;
+            double ct_adv0_all, ct_dd_all;
             ct_adv0_all = Convert.ToDouble(ct_v0_Jagercikova.Text);
             ct_dd_all = Convert.ToDouble(ct_dd_Jagercikova.Text);
-            ct_adv0 = ct_adv0_all;
-            ct_dd = ct_dd_all;
+            total_fine_eluviated_mass_kg = 0;
+            double[,] eluviated_cell_kg = new double[nr, nc];
 
             try
             {
                 // based on the advection-diffusion equation of Jagercikova et al., 2017 https://doi.org/10.1007/s11368-016-1560-9
                 // We only added the advection part, because the diffusion represents bioturbation and that is already modeled elsewhere
-                double local_I;
-
-                double depth, f_clay, f_oc, d_depth, ct_advi, eluviated_kg, CEC_ct, CCEC_ct, wdclay, CN_transport;
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                run_cellwise((row, col) =>
                     {
+                        // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                        double local_I;
+                        double ct_adv0 = ct_adv0_all, ct_dd = ct_dd_all; // per-cell copies; adjusted below when daily_water is on
+                        double depth, f_clay, f_oc, d_depth, ct_advi, eluviated_kg, CEC_ct, CCEC_ct, wdclay, CN_transport;
                         if (dtm[row, col] != nodata_value)
                         {
                             if (NA_in_soil(row, col))
@@ -2374,7 +2410,7 @@ namespace LORICA4
 
                                         if (eluviated_kg > texture_kg[row, col, layer, 3]) { eluviated_kg = texture_kg[row, col, layer, 3]; } // correct for too muchy clay eluviating, not necessary anymore due to limitation water-dispersible clay
 
-                                        total_fine_eluviated_mass_kg += eluviated_kg;
+                                        eluviated_cell_kg[row, col] += eluviated_kg;
                                         texture_kg[row, col, layer, 3] -= eluviated_kg;
                                         if ((layer + 1) < max_soil_layers) // in case there is a lower receiving layer
                                         {
@@ -2409,11 +2445,19 @@ namespace LORICA4
                                 }
                             }
                         }
-                    }
-                    if (timeseries.total_fine_eluviated_checkbox.Checked)
+                    });
+
+                // serial, deterministic sum of the per-cell eluviated mass
+                for (int r2 = 0; r2 < nr; r2++)
+                {
+                    for (int c2 = 0; c2 < nc; c2++)
                     {
-                        timeseries_matrix[t, timeseries_order[26]] = total_fine_eluviated_mass_kg;
+                        total_fine_eluviated_mass_kg += eluviated_cell_kg[r2, c2];
                     }
+                }
+                if (timeseries.total_fine_eluviated_checkbox.Checked)
+                {
+                    timeseries_matrix[t, timeseries_order[26]] = total_fine_eluviated_mass_kg;
                 }
                 if (NA_in_map(dtm) > 0 | NA_in_map(soildepth_m) > 0)
                 {
@@ -2428,14 +2472,13 @@ namespace LORICA4
         {
             //in Spitsbergen, it is mostly silt (with attendant clay) that gets translocated in the profile. Clay is not modelled in itself
 
-            int layer;
-            double eluviated_kg;
             try
             {
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                run_cellwise((row, col) =>
                     {
+                        // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                        int layer;
+                        double eluviated_kg;
                         if (Proglacial_checkbox.Checked)
                         {
                             if (glacier_cell[row, col] != 1)
@@ -2479,9 +2522,7 @@ namespace LORICA4
                                 }
                             }
                         }
-
-                    }
-                }
+                    });
             }
             catch { Debug.WriteLine(" Problem occurred in translocation calculation"); }
         }
@@ -2493,13 +2534,12 @@ namespace LORICA4
             // Decalcification depends on the amount of percolation, according to Egli and Fitze (2001). The function below is a linear regression between the data in their paper. This function should work as a simple test. more complicated functions, with equilibria and secondary carbonates are possible
             try
             {
-                double CO3_loss;
-                // Carbonate losses [mol m-2 y-1] = 205.58 * percolation [m] - 12.392
-                // Infiltration / percolation is modeled in m, so adjustments have to be made for cell size. In every step? 
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                run_cellwise((row, col) =>
                     {
+                        // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                        double CO3_loss;
+                        // Carbonate losses [mol m-2 y-1] = 205.58 * percolation [m] - 12.392
+                        // Infiltration / percolation is modeled in m, so adjustments have to be made for cell size. In every step?
                         if (Proglacial_checkbox.Checked)
                         {
                             if (glacier_cell[row, col] != 1)
@@ -2586,8 +2626,7 @@ namespace LORICA4
                             }
                         }
 
-                    }
-                }
+                    });
             }
             catch
             {
