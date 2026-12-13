@@ -164,7 +164,7 @@ namespace LORICA4
             }
 
             //now, we sort the dtm from high to low and walk through it from high to low to assign ledge properties to 
-            comb_sort();
+            sort_DTM();
             for (runner = number_of_data_cells - 1; runner >= 0; runner--)
             {     // the index is sorted from low to high values, but flow goes from high to low
                 if (index[runner] != nodata_value)

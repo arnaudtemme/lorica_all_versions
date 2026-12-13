@@ -1454,20 +1454,20 @@ namespace LORICA4
         {
             try
             {
-                int layer;
-                double depth_m, z_layer_ref_m, old_thickness, new_thickness;
-
-
                 total_average_soilthickness_m = 0;
                 number_soil_thicker_than = 0;
                 number_soil_coarser_than = 0;
                 local_soil_depth_m = 0;
                 local_soil_mass_kg = 0;
 
-                for (row = 0; row < nr; row++)
-                {
-                    for (col = 0; col < nc; col++)
+                double[,] soilthick_cell = new double[nr, nc];
+                int[,] thicker_cell = new int[nr, nc];
+                run_cellwise((row, col) =>
                     {
+                        // all scratch locals must live INSIDE the lambda: run_cellwise may execute cells in parallel
+                        int layer;
+                        double depth_m, z_layer_ref_m, old_thickness, new_thickness;
+
                         if (dtm[row, col] != nodata_value)
                         {
                             remove_empty_layers(row, col);
@@ -1516,8 +1516,8 @@ namespace LORICA4
                             } // end layer
 
                             // update time series and matrices
-                            if (timeseries.timeseries_number_soil_thicker_checkbox.Checked && System.Convert.ToDouble(timeseries.timeseries_soil_thicker_textbox.Text) < depth_m) { number_soil_thicker_than++; }
-                            if (timeseries.total_average_soilthickness_checkbox.Checked) { total_average_soilthickness_m += depth_m; }
+                            if (timeseries.timeseries_number_soil_thicker_checkbox.Checked && System.Convert.ToDouble(timeseries.timeseries_soil_thicker_textbox.Text) < depth_m) { thicker_cell[row, col] = 1; }
+                            if (timeseries.total_average_soilthickness_checkbox.Checked) { soilthick_cell[row, col] += depth_m; }
                             if (timeseries.timeseries_soil_depth_checkbox.Checked && System.Convert.ToInt32(timeseries.timeseries_soil_cell_row.Text) == row && System.Convert.ToInt32(timeseries.timeseries_soil_cell_col.Text) == col)
                             {
                                 local_soil_depth_m = depth_m;
@@ -1532,8 +1532,17 @@ namespace LORICA4
                             dtmchange_m[row, col] += new_thickness - old_thickness;
                             dz_soil[row, col] += new_thickness - old_thickness;
                         } // end dtm != nodata_value
-                    } // end col
-                } // end row
+                    });
+
+                // serial, deterministic sums of the per-cell accumulators
+                for (int r2 = 0; r2 < nr; r2++)
+                {
+                    for (int c2 = 0; c2 < nc; c2++)
+                    {
+                        number_soil_thicker_than += thicker_cell[r2, c2];
+                        total_average_soilthickness_m += soilthick_cell[r2, c2];
+                    }
+                }
             }
             catch
             {

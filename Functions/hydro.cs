@@ -129,7 +129,7 @@ namespace LORICA4
                     }
                 }
             }
-            comb_sort();
+            sort_DTM();
 
             double P_OF, snowmelt_m = 0;
             // Debug.WriteLine("wb3");

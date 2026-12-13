@@ -449,8 +449,20 @@ namespace LORICA4
             cell_layer_count = (long)nr * nc * layers;
             if (cell_layer_count >= PARALLEL_MIN_CELL_LAYERS) { parallel_cellwise = true; }
             else { parallel_cellwise = false; }
-            Debug.WriteLine("execution plan: parallel cell-wise blocks " + (parallel_cellwise ? "ON" : "OFF") + ", cell-layers=" + cell_layer_count + " (threshold " + PARALLEL_MIN_CELL_LAYERS + "), cores=" + Environment.ProcessorCount);
-            MessageBox.Show("Execution plan:\r\nParallel execution of cell-wise blocks: " + (parallel_cellwise ? "ENABLED" : "disabled (DEM too small to pay off") + "\r\nDEM: " + nr + " x " + nc + " cells x " + layers + " layers = " + cell_layer_count + " cell-layers (threshold " + PARALLEL_MIN_CELL_LAYERS + ")\r\nCores available: " + Environment.ProcessorCount, "Execution plan", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            // cap the degree of parallelism at (available processors - 2), so the UI and OS stay responsive
+            int avail_cores = Environment.ProcessorCount;
+            try
+            {
+                long mask = System.Diagnostics.Process.GetCurrentProcess().ProcessorAffinity.ToInt64();
+                int n = 0;
+                while (mask != 0) { n += (int)(mask & 1); mask >>= 1; }
+                if (n > 0) { avail_cores = n; }
+            }
+            catch { }
+            max_dop = Math.Max(1, avail_cores - 2);
+            Debug.WriteLine("execution plan: parallel cell-wise blocks " + (parallel_cellwise ? "ON" : "OFF") + ", cell-layers=" + cell_layer_count + " (threshold " + PARALLEL_MIN_CELL_LAYERS + "), cores=" + Environment.ProcessorCount + ", max_dop=" + max_dop);
+            // non-blocking: show the box on a background thread so the model can already start while it is up
+            Task.Run(() => MessageBox.Show("Execution plan:\r\nParallel execution of cell-wise blocks: " + (parallel_cellwise ? "ENABLED" : "disabled (DEM too small to pay off") + "\r\nDEM: " + nr + " x " + nc + " cells x " + layers + " layers = " + cell_layer_count + " cell-layers (threshold " + PARALLEL_MIN_CELL_LAYERS + ")\r\nCores available: " + Environment.ProcessorCount + ", using at most " + max_dop + " threads", "Execution plan", MessageBoxButtons.OK, MessageBoxIcon.Information));
         }
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
@@ -499,7 +511,9 @@ namespace LORICA4
         {
             if (parallel_cellwise)
             {
-                Parallel.For(0, nr, r =>
+                ParallelOptions opt = new ParallelOptions();
+                if (max_dop > 0) { opt.MaxDegreeOfParallelism = max_dop; }
+                Parallel.For(0, nr, opt, r =>
                 {
                     for (int c = 0; c < nc; c++) { body(r, c); }
                 });
@@ -511,6 +525,50 @@ namespace LORICA4
                     for (int c = 0; c < nc; c++) { body(r, c); }
                 }
             }
+        }
+
+        // Per-process benchmarking. Calls are compiled out in Release builds ([Conditional("DEBUG")]),
+        // so bench_start/bench_end/bench_dump cost nothing there. Times accumulate over ALL timesteps.
+        Stopwatch bench_sw = new Stopwatch();
+        System.Collections.Generic.Dictionary<string, double> bench_ms = new System.Collections.Generic.Dictionary<string, double>();
+
+        // System.Random is NOT thread-safe; all rand.* calls that can happen inside parallel
+        // (run_cellwise / wavefront) code must go through this lock to keep the single seed intact.
+        static readonly object rand_lock = new object();
+        static int rand_next(int minInclusive, int maxExclusive) { lock (rand_lock) { return rand.Next(minInclusive, maxExclusive); } }
+
+        [Conditional("DEBUG")]
+        void bench_start() { bench_sw.Restart(); }
+
+        [Conditional("DEBUG")]
+        void bench_end(string label)
+        {
+            bench_sw.Stop();
+            double v;
+            bench_ms.TryGetValue(label, out v);
+            bench_ms[label] = v + bench_sw.Elapsed.TotalMilliseconds;
+        }
+
+        [Conditional("DEBUG")]
+        void bench_dump(string workdir)
+        {
+            try
+            {
+                var items = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, double>>(bench_ms);
+                items.Sort((a, b) => b.Value.CompareTo(a.Value));
+                double total = 0;
+                foreach (var kv in items) { total += kv.Value; }
+                var lines = new System.Collections.Generic.List<string>();
+                lines.Add("process,total_ms,share");
+                foreach (var kv in items)
+                {
+                    lines.Add(kv.Key + "," + kv.Value.ToString("F1") + "," + (total > 0 ? (100.0 * kv.Value / total).ToString("F1") + "%" : "0%"));
+                }
+                lines.Add("TOTAL," + total.ToString("F1") + ",100%");
+                System.IO.File.WriteAllLines(workdir + "\\process_times_ms.log", lines);
+                Debug.WriteLine("process timing dump written to " + workdir + "\\process_times_ms.log (total " + total.ToString("F0") + " ms)");
+            }
+            catch (Exception ex) { Debug.WriteLine("bench_dump failed: " + ex.Message); }
         }
 
         bool search_nodataneighbour(int row, int col)

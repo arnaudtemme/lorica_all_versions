@@ -125,7 +125,8 @@ namespace LORICA4
         }
 
         // Per-cell erosion protection factors, computed once per cell instead of once per flow direction.
-        // aridity_vegetation uses the row/col fields on purpose: that is what the original in-loop code read.
+        // Must index with the row_c/col_c parameters: callers in calculate_water_ero_sed use local row/col
+        // variables that shadow the fields, so reading the fields here would index out of range.
         void precalc_cell_erosion_factors(int row_c, int col_c, out double bd0_dx2, out double exp_rock_protection, out double exp_bio_protection, out double exp_bio_veg_protection, out double exp_litter_protection)
         {
             bd0_dx2 = bulkdensity[row_c, col_c, 0] * dx * dx;
@@ -133,8 +134,8 @@ namespace LORICA4
             exp_rock_protection = Math.Exp(-rock_protection_constant * rock_fraction);
             exp_bio_protection = Math.Exp(-bio_protection_constant);
             double vegetation_cover_fraction;
-            if (aridity_vegetation[row, col] >= 1) { vegetation_cover_fraction = 1; }
-            else { vegetation_cover_fraction = aridity_vegetation[row, col]; }
+            if (aridity_vegetation[row_c, col_c] >= 1) { vegetation_cover_fraction = 1; }
+            else { vegetation_cover_fraction = aridity_vegetation[row_c, col_c]; }
             exp_bio_veg_protection = Math.Exp(-bio_protection_constant * vegetation_cover_fraction);
             // MvdM litter fraction: total litter as fraction of a characteristic protection mass in the top layer
             double litter_characteristic_protection_mass_kg = 0.9 * dx * dx; // 0.9 kg/m2 based on the maximum litter content in the model results
@@ -4015,6 +4016,303 @@ namespace LORICA4
             //Debug.WriteLine("end of creep");
         }
 
+        // Wavefront (level-synchronized) creep: same in-place high->low Gauss-Seidel updates as
+        // calculate_creep, but cells are grouped by dependency depth (level) and 3x3 color, so each
+        // (level,color) bucket contains only mutually non-adjacent cells and can run in parallel.
+        // The existing calculate_creep is left untouched for A/B comparison; select via creep_use_wavefront.
+        private void calculate_creep_wavefront()
+        {
+            bool ck_daily_water = daily_water.Checked;
+            try
+            {
+                if (NA_in_map(dtm) > 0 | NA_in_map(soildepth_m) > 0)
+                {
+                    Debug.WriteLine("err_crw1");
+                }
+                if (number_of_data_cells <= 0) { sort_DTM(); }   // need row_index/col_index sorted ascending by dtm
+                int n = number_of_data_cells;
+
+                // dependency-depth levels: level(X) = 1 + max(level of higher neighbours), descending sweep
+                int[,] level_map = new int[nr, nc];
+                int maxLevel = 0;
+                for (int runner = n - 1; runner >= 0; runner--)
+                {
+                    int r0 = row_index[runner], c0 = col_index[runner];
+                    double z0 = dtm[r0, c0];
+                    int lvl = 0;
+                    for (int ii = -1; ii <= 1; ii++)
+                    {
+                        for (int jj = -1; jj <= 1; jj++)
+                        {
+                            if (ii == 0 && jj == 0) { continue; }
+                            int rr = r0 + ii, cc = c0 + jj;
+                            if (rr < 0 || rr >= nr || cc < 0 || cc >= nc) { continue; }
+                            if (dtm[rr, cc] == nodata_value) { continue; }
+                            if (dtm[rr, cc] > z0 && level_map[rr, cc] > lvl) { lvl = level_map[rr, cc]; }
+                        }
+                    }
+                    level_map[r0, c0] = lvl + 1;
+                    if (lvl + 1 > maxLevel) { maxLevel = lvl + 1; }
+                }
+
+                // buckets per (level, 3x3 color); same color => Chebyshev distance >= 3 => no shared neighbours/sinks
+                System.Collections.Generic.List<int>[,] buckets = new System.Collections.Generic.List<int>[maxLevel + 1, 9];
+                for (int runner = 0; runner < n; runner++)
+                {
+                    int r0 = row_index[runner], c0 = col_index[runner];
+                    int lvl = level_map[r0, c0];
+                    int color = ((r0 % 3) + 3) % 3 * 3 + (((c0 % 3) + 3) % 3);
+                    if (buckets[lvl, color] == null) { buckets[lvl, color] = new System.Collections.Generic.List<int>(); }
+                    buckets[lvl, color].Add(r0 * nc + c0);
+                }
+
+                bool par = parallel_cellwise && blocks_active == 0;   // blocks mutate shared Block objects -> serial fallback
+                System.Threading.Tasks.ParallelOptions opt = new System.Threading.Tasks.ParallelOptions();
+                if (max_dop > 0) { opt.MaxDegreeOfParallelism = max_dop; }
+                int maxBucket = 0;
+                for (int lvl = 1; lvl <= maxLevel; lvl++)
+                {
+                    for (int color = 0; color < 9; color++)
+                    {
+                        var bucket = buckets[lvl, color];
+                        if (bucket == null || bucket.Count == 0) { continue; }
+                        if (bucket.Count > maxBucket) { maxBucket = bucket.Count; }
+                        if (par)
+                        {
+                            System.Threading.Tasks.Parallel.For(0, bucket.Count, opt, k =>
+                            {
+                                int id = bucket[k];
+                                creep_cell_wavefront(id / nc, id % nc, ck_daily_water);
+                            });
+                        }
+                        else
+                        {
+                            for (int k = 0; k < bucket.Count; k++)
+                            {
+                                int id = bucket[k];
+                                creep_cell_wavefront(id / nc, id % nc, ck_daily_water);
+                            }
+                        }
+                    }
+                }
+                Debug.WriteLine("creep wavefront: levels=" + maxLevel + " maxBucket=" + maxBucket + " parallel=" + par);
+                if (NA_in_map(dtm) > 0 | NA_in_map(soildepth_m) > 0)
+                {
+                    Debug.WriteLine("err_crw9");
+                }
+            }
+            catch
+            {
+                Debug.WriteLine("err_crw10");
+            }
+        }
+
+        // Per-cell creep body, identical computation to the runner body in calculate_creep, but with
+        // row/col as parameters and all scratch as locals, so it is safe to call from Parallel.For.
+        private void creep_cell_wavefront(int row, int col, bool ck_daily_water)
+        {
+            int i, j;
+            double dhmin, dhe_tol, dhs_tol, slope_sum, dhmax, dz_min, d_x, dz_max, dh1, dh,
+                   fraction, frac_dis, temp, tempcreep_kg, slope, local_creep_kg;
+            dhe_tol = 0.00000; dhs_tol = 0.00000;
+
+            if (dtm[row, col] != nodata_value)
+            {
+                slope_sum = 0; dhmax = 0; dz_min = large_negative_number; d_x = dx;
+                dz_max = -1; dhtemp = large_negative_number; dhmin = (large_negative_number);
+                if (thickness_calc(row, col, 0) < 0)
+                {
+                    Debug.WriteLine("err_cr2");
+                }
+
+                for (i = (-1); i <= 1; i++)
+                {
+                    for (j = (-1); j <= 1; j++)
+                    {
+                        dh = 000000; dh1 = 000; dhtemp = large_negative_number; d_x = dx;
+                        if (((row + i) >= 0) && ((row + i) < nr) && ((col + j) >= 0) && ((col + j) < nc) && !((i == 0) && (j == 0)))
+                        {    // boundaries
+                            if (dtm[row + i, col + j] != nodata_value)
+                            {
+                                dh = ((dtm)[row, col] - (dtm)[row + i, col + j]);
+                                if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
+                                if (dh < 000000)
+                                {           // i j is a higher neighbour
+                                    if (dh > dz_min) { dz_min = dh; }
+                                    if (dh1 > dhmin + dhs_tol) { dhmin = (dh1 + dhs_tol); }
+                                }
+                                if (dh > 000000)
+                                {           // i j is a lower neighbour
+                                    if (dh > dhmax - dhe_tol) { dhmax = (dh - dhe_tol); }
+                                    dh /= d_x;
+                                    if (dh > dz_max) { dz_max = dh; }
+                                    dh = PowFast(dh, conv_fac);
+                                    slope_sum += dh;
+                                }//end if
+                            }//end if novalues
+                        }// end if boundaries
+                    }//end for j
+                }//end for i
+                if (thickness_calc(row, col, 0) < 0)
+                {
+                    Debug.WriteLine("err_cr3");
+                }
+                if (dhmax < 0)
+                {
+                    Debug.WriteLine("err_cr4");
+                }
+
+                double maxslope = Math.Atan(dz_max); // max slope in radians
+
+                double pot_creep = potential_creep_kg_m2_y;   // local copy: the field is written per cell below
+                if (ck_daily_water)
+                {
+                    if (aridity_vegetation[row, col] < 1) { pot_creep = 4 + 0.3; } // grassland
+                    else { pot_creep = 4 + 1.3; } // forest
+                }
+
+                double total_soil_thickness_m = 0;
+                for (int layer = 0; layer < max_soil_layers; layer++)
+                {
+                    total_soil_thickness_m += layerthickness_m[row, col, layer];
+                }
+                local_creep_kg = pot_creep * (1 - Math.Exp(-total_soil_thickness_m / bioturbation_decay_depth_m)) * dx * dx * dt;
+
+                if (local_creep_kg > 0)
+                {
+                    if (dhmin == large_negative_number) { dhmin = 0; } else { dhmin = -dhmin; }
+                    if (dhmax <= 0.0) { dhmax = 0.0; } else { dhmax = -dhmax; }
+                    for (i = (-1); i <= 1; i++)
+                    {
+                        for (j = (-1); j <= 1; j++)
+                        {
+                            dh = 0.0; fraction = 0.0;
+                            frac_dis = 0.0;
+                            d_x = dx;
+                            if (((row + i) >= 0) && ((row + i) < nr) && ((col + j) >= 0) && ((col + j) < nc) && !((i == 0) && (j == 0))) // boundaries
+                            {
+                                if (thickness_calc(row, col, 0) < 0)
+                                {
+                                    Debug.WriteLine("err_cr5");
+                                }
+
+                                if (dtm[row + i, col + j] != nodata_value)
+                                {
+                                    dh = (dtm[row, col] - dtm[row + i, col + j]);
+                                    temp = dtm[row + i, col + j];
+                                    if (dh > 0.0)
+                                    {
+                                        if ((row != row + i) && (col != col + j)) { d_x = dx * Math.Sqrt(2); } else { d_x = dx; }
+                                        slope = dh / d_x;
+                                        dh /= d_x;
+                                        dh = PowFast(dh, conv_fac);
+                                        fraction = (dh / slope_sum);
+                                        tempcreep_kg = fraction * local_creep_kg * slope * 100;
+
+                                        double dsoil_source = total_soil_thickness(row, col);
+                                        double dsoil_sink = total_soil_thickness(row + i, col + j);
+#if DEBUG
+                                        double oldmass = total_soil_mass_kg_double(row, col) + total_soil_mass_kg_double(row + i, col + j);
+                                        double oldmass_source = total_soil_mass_kg_double(row, col);
+                                        double oldmass_sink = total_soil_mass_kg_double(row + i, col + j);
+#endif
+
+                                        calc_creep_layers(row, col, i, j, tempcreep_kg);
+
+                                        update_all_layer_thicknesses(row, col);
+                                        update_all_layer_thicknesses(row + i, col + j);
+
+                                        if (thickness_calc(row, col, 0) < 0)
+                                        {
+                                            Debug.WriteLine("err_cr6");
+                                            Debug.WriteLine(thickness_calc(row, col, 0));
+                                            ;
+                                        }
+
+                                        double dsoil_source_new = total_soil_thickness(row, col);
+                                        double dsoil_sink_new = total_soil_thickness(row + i, col + j);
+
+                                        double dz_source = dsoil_source_new - dsoil_source; // change in soil depth
+                                        double dz_sink = dsoil_sink_new - dsoil_sink; // change in soil depth
+                                        if (blocks_active == 1)
+                                        {
+                                            foreach (var Block in Blocklist)
+                                            {
+                                                int blrow = Convert.ToInt32(Math.Floor(Block.Y_row));
+                                                int blcol = Convert.ToInt32(Math.Floor(Block.X_col));
+                                                if (row == blrow && col == blcol)
+                                                {
+                                                    switch (10 * j + i)
+                                                    {
+                                                        case -1: Block.Accumulated_creep_m_0 += Convert.ToSingle(dz_source); break;
+                                                        case 9: Block.Accumulated_creep_m_1 += Convert.ToSingle(dz_source); break;
+                                                        case 10: Block.Accumulated_creep_m_2 += Convert.ToSingle(dz_source); break;
+                                                        case 11: Block.Accumulated_creep_m_3 += Convert.ToSingle(dz_source); break;
+                                                        case 1: Block.Accumulated_creep_m_4 += Convert.ToSingle(dz_source); break;
+                                                        case -9: Block.Accumulated_creep_m_5 += Convert.ToSingle(dz_source); break;
+                                                        case -10: Block.Accumulated_creep_m_6 += Convert.ToSingle(dz_source); break;
+                                                        case -11: Block.Accumulated_creep_m_7 += Convert.ToSingle(dz_source); break;
+                                                        default: break;
+                                                    }
+                                                }
+                                                if ((row + i) == blrow && (col + j) == blcol)
+                                                {
+                                                    switch (10 * j + i)
+                                                    {
+                                                        case -1: Block.Accumulated_creep_m_4 += Convert.ToSingle(dz_sink); break;
+                                                        case 9: Block.Accumulated_creep_m_5 += Convert.ToSingle(dz_sink); break;
+                                                        case 10: Block.Accumulated_creep_m_6 += Convert.ToSingle(dz_sink); break;
+                                                        case 11: Block.Accumulated_creep_m_7 += Convert.ToSingle(dz_sink); break;
+                                                        case 1: Block.Accumulated_creep_m_0 += Convert.ToSingle(dz_sink); break;
+                                                        case -9: Block.Accumulated_creep_m_1 += Convert.ToSingle(dz_sink); break;
+                                                        case -10: Block.Accumulated_creep_m_2 += Convert.ToSingle(dz_sink); break;
+                                                        case -11: Block.Accumulated_creep_m_3 += Convert.ToSingle(dz_sink); break;
+                                                        default: break;
+                                                    }
+                                                }
+                                            }
+                                        }
+
+#if DEBUG
+                                        double newmass = total_soil_mass_kg_double(row, col) + total_soil_mass_kg_double(row + i, col + j);
+#endif
+                                        creep[row, col] += dz_source;
+                                        creep[row + i, col + j] += dz_sink;
+
+                                        soildepth_m[row, col] += dz_source;
+                                        soildepth_m[row + i, col + j] += dz_sink;
+                                        if (soildepth_m[row, col] < 0) { soildepth_m[row, col] = 0; }
+                                        if (soildepth_m[row + i, col + j] < 0) { soildepth_m[row + i, col + j] = 0; }
+
+                                        dtm[row, col] += dz_source;
+                                        dtm[row + i, col + j] += dz_sink;
+
+                                        dtmchange_m[row, col] += dz_source;
+                                        dtmchange_m[row + i, col + j] += dz_sink;
+
+#if DEBUG
+                                        if (Math.Abs(oldmass - newmass) > (0.00001))
+                                        {
+                                            Debug.WriteLine("err_cr7");
+                                        }
+#endif
+                                        if (Math.Abs(dz_source + dz_sink) > 0.01 & t > 1)
+                                        {
+                                            Debug.WriteLine("Creep: Thickness erosion and deposition are not approximately equal");
+                                        }
+                                        if (thickness_calc(row, col, 0) < 0)
+                                        {
+                                            Debug.WriteLine("err_cr8");
+                                        }
+                                    }//end if
+                                }//end if novalues
+                            }//end if borders
+                        }//end for j
+                    }//end for i
+                } // end local_creep_kg>0
+            } // end dtm != nodata
+        }
+
         private void calc_creep_layers(int row1, int col1, int iiii, int jjjj, double mass_export_soil_kg)
         {
             // tempcreep_kg in kg
@@ -4335,7 +4633,7 @@ namespace LORICA4
                     {
                         if (dtm[row, col] != nodata_value & aridity_vegetation[row, col] > 1) // if cell exists, and if there is no grass growing
                         {
-                            int chance = rand.Next(0, P_fall);
+                            int chance = rand_next(0, P_fall);
                             // Debug.WriteLine("tf2");
                             //if (row == 31 & col == 31 & t == 226) { displaysoil(31, 31); Debugger.Break(); }
                             if (chance == 1) // if a tree falls
@@ -4345,7 +4643,7 @@ namespace LORICA4
                                 fallen = true;
                                 treefall_count[row, col] += 1;
                                 // if (row == 0 & col == 5) { Debug.WriteLine("tf on t {0}", t); }
-                                int falldir = rand.Next(1, 9); // for now a random fall direction. This can be changed as a function of e.g. slope, aspect and dominant wind direction
+                                int falldir = rand_next(1, 9); // for now a random fall direction. This can be changed as a function of e.g. slope, aspect and dominant wind direction
                                                                         // It appears that these factors don't have a dominant effect:https://doi.org/10.3159/10-RA-011.1 
                                                                         // trees can now fall in 8 directions, to all neighbouring cells. Depending on the distance to these cells, sediments will be redistributed.
                                                                         // neighbours:
@@ -4395,7 +4693,7 @@ namespace LORICA4
                                     Debug.WriteLine("err_tf1");
                                 }
                                 double W_m, D_m;
-                                int tree_age = rand.Next(0, age_a_max); // selects age between 0 and maximum age of tree, for growth model
+                                int tree_age = rand_next(0, age_a_max); // selects age between 0 and maximum age of tree, for growth model
                                 if (tree_age <= growth_a_max)
                                 {
                                     W_m = W_m_max * (3 / 2 * tree_age / growth_a_max - 0.5 * Math.Pow((tree_age / growth_a_max), 3));
