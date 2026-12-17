@@ -133,13 +133,20 @@ namespace LORICA4
             double rock_fraction = texture_kg[row_c, col_c, 0, 0] / (texture_kg[row_c, col_c, 0, 0] + texture_kg[row_c, col_c, 0, 1] + texture_kg[row_c, col_c, 0, 2] + texture_kg[row_c, col_c, 0, 3] + texture_kg[row_c, col_c, 0, 4]);
             exp_rock_protection = Math.Exp(-rock_protection_constant * rock_fraction);
             exp_bio_protection = Math.Exp(-bio_protection_constant);
-            double vegetation_cover_fraction;
-            if (aridity_vegetation[row_c, col_c] >= 1) { vegetation_cover_fraction = 1; }
-            else { vegetation_cover_fraction = aridity_vegetation[row_c, col_c]; }
+            double vegetation_cover_fraction = 1;
+            // aridity_vegetation is only allocated when daily_water is checked; exp_bio_veg_protection
+            // is only used in that mode, so default to full cover otherwise.
+            if (aridity_vegetation != null)
+            {
+                if (aridity_vegetation[row_c, col_c] >= 1) { vegetation_cover_fraction = 1; }
+                else { vegetation_cover_fraction = aridity_vegetation[row_c, col_c]; }
+            }
             exp_bio_veg_protection = Math.Exp(-bio_protection_constant * vegetation_cover_fraction);
             // MvdM litter fraction: total litter as fraction of a characteristic protection mass in the top layer
+            // litter_kg is only allocated in the Luxemburg litter mode; exp_litter_protection is only used there.
             double litter_characteristic_protection_mass_kg = 0.9 * dx * dx; // 0.9 kg/m2 based on the maximum litter content in the model results
-            double litter_protection_fraction = (litter_kg[row_c, col_c, 0] + litter_kg[row_c, col_c, 1]) / litter_characteristic_protection_mass_kg;
+            double litter_protection_fraction = 0;
+            if (litter_kg != null) { litter_protection_fraction = (litter_kg[row_c, col_c, 0] + litter_kg[row_c, col_c, 1]) / litter_characteristic_protection_mass_kg; }
             exp_litter_protection = Math.Exp(-litter_protection_fraction);
         }
 
