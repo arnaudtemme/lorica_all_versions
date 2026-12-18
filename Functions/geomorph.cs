@@ -428,7 +428,7 @@ namespace LORICA4
                     {
                         total_mass_deposited_kg[size] += sediment_in_transport_kg[row_sd, col_sd, size] * flowfraction - potential_transported_amount_kg;
                         texture_kg[row_sd, col_sd, 0, size] += sediment_in_transport_kg[row_sd, col_sd, size] * flowfraction - potential_transported_amount_kg;        // unit [kg]
-                        sediment_in_transport_kg[row_sd + i_sd, col_sd + j_sd, size] = potential_transported_amount_kg;                                    // unit [kg]  
+                        sediment_in_transport_kg[row_sd + i_sd, col_sd + j_sd, size] += potential_transported_amount_kg;                                   // unit [kg]  (+= so confluences accumulate instead of overwriting)
                         if (size == 1)
                         {
                             sand_deposited = sediment_in_transport_kg[row_sd, col_sd, size] * flowfraction - potential_transported_amount_kg;
@@ -646,9 +646,9 @@ namespace LORICA4
                         {
                             for (j = (-1); j <= 1; j++)
                             {
-                                if (i != 0 & j != 0)
+                                if (!((i == 0) && (j == 0)))
                                 {
-                                    if ((row + i) >= nr | (row + i) <= 0 | (col + j) >= nc | (col + j) <= 0) // Does the cell fall outside of the area?
+                                    if ((row + i) < 0 | (row + i) >= nr | (col + j) < 0 | (col + j) >= nc) // Does the cell fall outside of the area?
                                     {
                                         bool_outflow = true;
                                     }
@@ -676,22 +676,22 @@ namespace LORICA4
                             {
                                 texture_kg[row, col, 0, size] += sediment_in_transport_kg[row, col, size];  //all in kg 
                                 total_dep += sediment_in_transport_kg[row, col, size];
+                            }
+                            // SOM and geochronology are deposited once per cell, not once per texture class
+                            old_SOM_kg[row, col, 0] += old_SOM_in_transport_kg[row, col];  //all in kg
+                            young_SOM_kg[row, col, 0] += young_SOM_in_transport_kg[row, col];  //all in kg
 
-                                old_SOM_kg[row, col, 0] += old_SOM_in_transport_kg[row, col];  //all in kg
-                                young_SOM_kg[row, col, 0] += young_SOM_in_transport_kg[row, col];  //all in kg
-
-                                // now geochronology
-                                if (ck_CN_checkbox)
+                            // now geochronology
+                            if (ck_CN_checkbox)
+                            {
+                                for (int cn_i = 0; cn_i < n_cosmo; cn_i++)
                                 {
-                                    for (int cn_i = 0; cn_i < n_cosmo; cn_i++)
-                                    {
-                                        CN_atoms_cm2[row, col, 0, cn_i] += CN_in_transport[row, col, cn_i];
-                                    }
+                                    CN_atoms_cm2[row, col, 0, cn_i] += CN_in_transport[row, col, cn_i];
                                 }
-                                if (ck_OSL_checkbox)
-                                {
-                                    transport_ero_sed_OSL_by_WE(row, col, 0, 0, 0, 1, 0, 0, 1); // Deposit all grains in transport at this location
-                                }
+                            }
+                            if (ck_OSL_checkbox)
+                            {
+                                transport_ero_sed_OSL_by_WE(row, col, 0, 0, 0, 1, 0, 0, 1); // Deposit all grains in transport at this location
                             }
                         }
                     }
@@ -3224,9 +3224,9 @@ namespace LORICA4
                 }
                 write_landslide_rasters();
 
-                Debug.WriteLine(" initiated on " + landslide_initiation_cells + " cells (" + (100 * landslide_initiation_cells / number_of_data_cells) + "%)");
-                Debug.WriteLine(" continued through " + landslide_continuation_cells + " cells(" + (100 * landslide_continuation_cells / number_of_data_cells) + "%)");
-                Debug.WriteLine(" deposited on " + landslide_deposition_cells + " cells(" + (100 * landslide_deposition_cells / number_of_data_cells) + "%)");
+                Debug.WriteLine(" initiated on " + landslide_initiation_cells + " cells (" + (100.0 * landslide_initiation_cells / number_of_data_cells) + "%)");
+                Debug.WriteLine(" continued through " + landslide_continuation_cells + " cells(" + (100.0 * landslide_continuation_cells / number_of_data_cells) + "%)");
+                Debug.WriteLine(" deposited on " + landslide_deposition_cells + " cells(" + (100.0 * landslide_deposition_cells / number_of_data_cells) + "%)");
                 /*
                 Debug.WriteLine(" initiation caused " + string.Format("{0:0.0000}", (initiation_volume_m3 / 1000000)) + " million m3 erosion");
                 Debug.WriteLine(" continuation caused " + string.Format("{0:0.0000}", (continuation_volume_m3 / 1000000)) + " million m3 erosion");
@@ -4856,7 +4856,7 @@ namespace LORICA4
                                 // Redistribution of material, deposition
                                 // Debug.WriteLine("tf14");
                                 double falldist;
-                                double dh_rad = dh_deg * (Math.PI / 180);
+                                double dh_rad = dh_deg;   // Math.Atan already returns radians; no second conversion
                                 if (dh < 0) // negative slope, tree falls upslope
                                 {
                                     falldist = W_m / 2 * (Math.Cos(dh_rad) - Math.Sin(dh_rad)) - D_m / 2 * (Math.Cos(dh_rad) + Math.Sin(dh_rad));
@@ -4892,7 +4892,7 @@ namespace LORICA4
                                                 texture_kg[rowsink + ii, colsink + jj, 0, tex] += tree_fall_mass[tex] * tf_frac_dx;
                                             }
                                             old_SOM_kg[rowsink + ii, colsink + jj, 0] += tree_fall_om[0] * tf_frac_dx;
-                                            old_SOM_kg[rowsink + ii, colsink + jj, 0] += tree_fall_om[1] * tf_frac_dx;
+                                            young_SOM_kg[rowsink + ii, colsink + jj, 0] += tree_fall_om[1] * tf_frac_dx;   // tree_fall_om[1] is the young SOM pool
 
                                             if (ck_CN_checkbox)
                                             {
@@ -5146,10 +5146,10 @@ namespace LORICA4
             {
                 for (col = 0; col < nc; col++)
                 {
-                    if (tilt_location == 0) { dtm[row, col] += tilt_intensity * (col / nc); }
-                    if (tilt_location == 1) { dtm[row, col] += tilt_intensity * (row / nr); }
-                    if (tilt_location == 2) { dtm[row, col] += tilt_intensity * ((nc - col) / nc); }
-                    if (tilt_location == 3) { dtm[row, col] += tilt_intensity * ((nr - row) / nr); }
+                    if (tilt_location == 0) { dtm[row, col] += tilt_intensity * ((double)col / nc); }
+                    if (tilt_location == 1) { dtm[row, col] += tilt_intensity * ((double)row / nr); }
+                    if (tilt_location == 2) { dtm[row, col] += tilt_intensity * ((double)(nc - col) / nc); }
+                    if (tilt_location == 3) { dtm[row, col] += tilt_intensity * ((double)(nr - row) / nr); }
                 }
             }
         }

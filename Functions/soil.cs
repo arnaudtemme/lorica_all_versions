@@ -1483,7 +1483,7 @@ namespace LORICA4
                 }
                 if (ck_total_mass_bioturbed_checkbox)
                 {
-                    timeseries_matrix[t, timeseries_order[19]] = total_mass_bioturbed_kg;
+                    timeseries_matrix[t, timeseries_order[27]] = total_mass_bioturbed_kg;
                 }
                 if (NA_in_map(dtm) > 0 | NA_in_map(soildepth_m) > 0)
                 {
@@ -2328,7 +2328,7 @@ namespace LORICA4
                 }
                 if (ck_total_fine_eluviated_checkbox)
                 {
-                    timeseries_matrix[t, timeseries_order[25]] = total_fine_eluviated_mass_kg;
+                    timeseries_matrix[t, timeseries_order[26]] = total_fine_eluviated_mass_kg;
                 }
             }
             catch { Debug.WriteLine(" Problem occurred in translocation calculation"); }

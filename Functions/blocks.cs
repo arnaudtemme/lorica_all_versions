@@ -175,26 +175,24 @@ namespace LORICA4
                         if (totalslope > 1)
                         {
                             //Debug.WriteLine(" block rolling. dtm1 " + dtm[row - 1, col] + " dtm2 " + dtm[row + 1, col] + " avslope " + averageslope + " addslope " + additionalslope + " totslope " + totalslope + "rownow " + Block.Y_row + " sizenow " + Block.Size_m);
-                            Block.Y_row -= Block.Size_m;
+                            Block.Y_row += Block.Size_m;   // north (row-1) is higher -> roll south (larger row)
                             block_has_rolled = true;
                             Block.Accumulated_creep_m_0 = 0;
                             Block.Accumulated_creep_m_4 = 0;
                             topoconttoroll += Math.Abs(averageslope);
                             creepconttoroll += Math.Abs(additionalslope);
                             //Debug.WriteLine(" block rolled n to s");
-                            if (Math.Floor(Block.Y_row) == nr) { Blocklist.Remove(Block); }
                         } // rolls to south
                         if (totalslope < -1)
                         {
                             //Debug.WriteLine(" block rolling. dtm1 " + dtm[row - 1, col] + " dtm2 " + dtm[row + 1, col] + " avslope " + averageslope + " addslope " + additionalslope + " totslope " + totalslope + "rownow " + Block.Y_row + " sizenow " + Block.Size_m);
-                            Block.Y_row += Block.Size_m;
+                            Block.Y_row -= Block.Size_m;   // south is higher -> roll north (smaller row)
                             block_has_rolled = true;
                             Block.Accumulated_creep_m_0 = 0;
                             Block.Accumulated_creep_m_4 = 0;
                             topoconttoroll += Math.Abs(averageslope);
                             creepconttoroll += Math.Abs(additionalslope);
                             //Debug.WriteLine(" block rolled s to n, lowered row");
-                            if (Math.Floor(Block.Y_row) == -1) { Blocklist.Remove(Block); }
                         } // rolls to north
 
                         if (block_has_rolled == false)
@@ -206,18 +204,6 @@ namespace LORICA4
                             if (totalslope > 1)
                             {   //higher on the NE, rolls to the SW
                                 block_has_rolled = true;
-                                Block.Y_row -= Convert.ToSingle(1.4142135 * Block.Size_m);
-                                Block.X_col += Convert.ToSingle(1.4142135 * Block.Size_m);
-                                Block.Accumulated_creep_m_1 = 0;
-                                Block.Accumulated_creep_m_5 = 0;
-                                //Debug.WriteLine(" block rolled");
-                                topoconttoroll += Math.Abs(averageslope);
-                                creepconttoroll += Math.Abs(additionalslope);
-                                if (Math.Floor(Block.Y_row) == nr | Math.Floor(Block.X_col) == -1) { Blocklist.Remove(Block); }
-                            }
-                            if (totalslope < -1)
-                            {
-                                block_has_rolled = true;
                                 Block.Y_row += Convert.ToSingle(1.4142135 * Block.Size_m);
                                 Block.X_col -= Convert.ToSingle(1.4142135 * Block.Size_m);
                                 Block.Accumulated_creep_m_1 = 0;
@@ -225,7 +211,17 @@ namespace LORICA4
                                 //Debug.WriteLine(" block rolled");
                                 topoconttoroll += Math.Abs(averageslope);
                                 creepconttoroll += Math.Abs(additionalslope);
-                                if (Math.Floor(Block.Y_row) == -1 | Math.Floor(Block.X_col) == nc) { Blocklist.Remove(Block); }
+                            }
+                            if (totalslope < -1)
+                            {
+                                block_has_rolled = true;
+                                Block.Y_row -= Convert.ToSingle(1.4142135 * Block.Size_m);
+                                Block.X_col += Convert.ToSingle(1.4142135 * Block.Size_m);
+                                Block.Accumulated_creep_m_1 = 0;
+                                Block.Accumulated_creep_m_5 = 0;
+                                //Debug.WriteLine(" block rolled");
+                                topoconttoroll += Math.Abs(averageslope);
+                                creepconttoroll += Math.Abs(additionalslope);
                             }
                         }
                         if (block_has_rolled == false)
@@ -236,25 +232,23 @@ namespace LORICA4
                             totalslope = averageslope + additionalslope;
                             if (totalslope > 1)
                             {
-                                Block.X_col += Block.Size_m;
+                                Block.X_col -= Block.Size_m;   // east (col+1) is higher -> roll west (smaller col)
                                 block_has_rolled = true;
                                 Block.Accumulated_creep_m_2 = 0;
                                 Block.Accumulated_creep_m_6 = 0;
                                 //Debug.WriteLine(" block rolled");
                                 topoconttoroll += Math.Abs(averageslope);
                                 creepconttoroll += Math.Abs(additionalslope);
-                                if (Math.Floor(Block.X_col) == -1) { Blocklist.Remove(Block); }
                             }
                             if (totalslope < -1)
                             {
-                                Block.X_col -= Block.Size_m;
+                                Block.X_col += Block.Size_m;   // west is higher -> roll east
                                 block_has_rolled = true;
                                 Block.Accumulated_creep_m_2 = 0;
                                 Block.Accumulated_creep_m_6 = 0;
                                 //Debug.WriteLine(" block rolled");
                                 topoconttoroll += Math.Abs(averageslope);
                                 creepconttoroll += Math.Abs(additionalslope);
-                                if (Math.Floor(Block.X_col) == nr) { Blocklist.Remove(Block); }
                             }
                         }
                         if (block_has_rolled == false)
@@ -266,26 +260,24 @@ namespace LORICA4
                             if (totalslope > 1)
                             {
                                 block_has_rolled = true;
-                                Block.Y_row += Convert.ToSingle(1.4142135 * Block.Size_m);
-                                Block.X_col += Convert.ToSingle(1.4142135 * Block.Size_m);
+                                Block.Y_row -= Convert.ToSingle(1.4142135 * Block.Size_m);
+                                Block.X_col -= Convert.ToSingle(1.4142135 * Block.Size_m);   // SE is higher -> roll NW
                                 Block.Accumulated_creep_m_3 = 0;
                                 Block.Accumulated_creep_m_7 = 0;
                                 //Debug.WriteLine(" block rolled");
                                 topoconttoroll += Math.Abs(averageslope);
                                 creepconttoroll += Math.Abs(additionalslope);
-                                if (Math.Floor(Block.Y_row) == -1 | Math.Floor(Block.X_col) == -1) { Blocklist.Remove(Block); }
                             }
                             if (totalslope < -1)
                             {
                                 block_has_rolled = true;
-                                Block.Y_row -= Convert.ToSingle(1.4142135 * Block.Size_m);
-                                Block.X_col -= Convert.ToSingle(1.4142135 * Block.Size_m);
+                                Block.Y_row += Convert.ToSingle(1.4142135 * Block.Size_m);
+                                Block.X_col += Convert.ToSingle(1.4142135 * Block.Size_m);   // NW is higher -> roll SE
                                 Block.Accumulated_creep_m_3 = 0;
                                 Block.Accumulated_creep_m_7 = 0;
                                 //Debug.WriteLine(" block rolled");
                                 topoconttoroll += Math.Abs(averageslope);
                                 creepconttoroll += Math.Abs(additionalslope);
-                                if (Math.Floor(Block.Y_row) == nr | Math.Floor(Block.X_col) == nr) { Blocklist.Remove(Block); }
                             }
                         }
                         if (block_has_rolled == false)
