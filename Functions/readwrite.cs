@@ -1594,16 +1594,23 @@ namespace LORICA4
                         }
                         totalFound++;
                         string val = d[key];
+                        if (val != null && val.Trim().Length == 0)
+                        {
+                            // empty value = "unset" (common for parameters of inactive processes):
+                            // keep the current UI value and do not warn
+                            d.Remove(key);
+                            continue;
+                        }
                         if (numericKeys.Contains(key) &&
                             !double.TryParse(val, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out dnum))
                         {
-                            badValues.Add(name + "." + key + " = '" + val + "' is not a number; keeping current value");
+                            badValues.Add(name + "." + key + "='" + val + "'");
                             d.Remove(key);   // invalid numeric values are not applied
                         }
                         else if (intKeys.Contains(key) &&
                                  !int.TryParse(val, NumberStyles.Integer, CultureInfo.CurrentCulture, out inum))
                         {
-                            badValues.Add(name + "." + key + " = '" + val + "' is not an integer; keeping current value");
+                            badValues.Add(name + "." + key + "='" + val + "'");
                             d.Remove(key);
                         }
                     }
@@ -2072,10 +2079,29 @@ namespace LORICA4
                 summary += "\nWarning: duplicate sections, last one used: " + string.Join(", ", duplicates);
             if (badValues.Count > 0)
             {
+                // group by section so the report stays short even with many bad keys
                 summary += "\nInvalid values (current UI value kept):";
-                int shownBad = Math.Min(badValues.Count, 20);
-                for (int bi = 0; bi < shownBad; bi++) summary += "\n  " + badValues[bi];
-                if (badValues.Count > shownBad) summary += "\n  ...and " + (badValues.Count - shownBad) + " more";
+                var bySection = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                foreach (var bv in badValues)
+                {
+                    int dot = bv.IndexOf('.');
+                    string sec = dot > 0 ? bv.Substring(0, dot) : "(unknown)";
+                    string entry = dot > 0 ? bv.Substring(dot + 1) : bv;
+                    List<string> list;
+                    if (!bySection.TryGetValue(sec, out list)) { list = new List<string>(); bySection[sec] = list; }
+                    list.Add(entry);
+                }
+                int shownSections = 0;
+                foreach (var kv in bySection)
+                {
+                    if (shownSections >= 10) { summary += "\n  ...and more sections"; break; }
+                    shownSections++;
+                    string keys = "";
+                    int shownKeys = Math.Min(kv.Value.Count, 5);
+                    for (int ki = 0; ki < shownKeys; ki++) { if (ki > 0) keys += ", "; keys += kv.Value[ki]; }
+                    if (kv.Value.Count > shownKeys) keys += ", ...";
+                    summary += "\n  " + kv.Key + ": " + kv.Value.Count + " invalid (" + keys + ")";
+                }
             }
             string details = "";
             if (missing.Count > 0)
