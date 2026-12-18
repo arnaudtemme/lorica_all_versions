@@ -450,6 +450,9 @@ namespace LORICA4
 
         // tectonics
         int lift_type, lift_location, tilt_location;
+        int ts_cell_row = -1, ts_cell_col = -1, ts_soil_cell_row = -1, ts_soil_cell_col = -1;   // timeseries watch cells, parsed once at startup
+        int years_between_outputs = 3;                                                          // cached Box_years_output, parsed once at startup
+        double ts_soil_thicker_threshold = 0;                                                     // cached timeseries_soil_thicker_textbox, parsed once at startup
         int[] timeseries_order = new int[34];
         //long scan_lon, scan_cnt, NRO, NCO;
 
@@ -6360,6 +6363,21 @@ namespace LORICA4
                     try { layer_z_increase = double.Parse(textbox_layer_thickness_increase.Text); }
                     catch { input_data_error = true; MessageBox.Show("Invalid factor for increasing layer thickness"); }
 
+                    // parse once here instead of inside the timestep loop
+                    try { years_between_outputs = int.Parse(Box_years_output.Text); }
+                    catch { input_data_error = true; MessageBox.Show("Invalid years between outputs"); }
+                    if (years_between_outputs < 1) { years_between_outputs = 1; }
+                    try { ts_cell_row = int.Parse(timeseries.timeseries_textbox_cell_row.Text); }
+                    catch { input_data_error = true; MessageBox.Show("Invalid timeseries cell row"); }
+                    try { ts_cell_col = int.Parse(timeseries.timeseries_textbox_cell_col.Text); }
+                    catch { input_data_error = true; MessageBox.Show("Invalid timeseries cell col"); }
+                    try { ts_soil_cell_row = int.Parse(timeseries.timeseries_soil_cell_row.Text); }
+                    catch { input_data_error = true; MessageBox.Show("Invalid soil timeseries cell row"); }
+                    try { ts_soil_cell_col = int.Parse(timeseries.timeseries_soil_cell_col.Text); }
+                    catch { input_data_error = true; MessageBox.Show("Invalid soil timeseries cell col"); }
+                    try { ts_soil_thicker_threshold = double.Parse(timeseries.timeseries_soil_thicker_textbox.Text); }
+                    catch { input_data_error = true; MessageBox.Show("Invalid soil thicker threshold"); }
+
 
                     try { ntr = System.Convert.ToInt32(end_time); }     // WVG initialise ntr: number of rows in timeseries matrix   
                     catch (OverflowException)
@@ -6470,7 +6488,7 @@ namespace LORICA4
                                     calib_ratios[par, rat] = Convert.ToDouble(calibration_ratios_textbox.Text.Split(';')[rat]);
                                 }
                             }
-                            catch { Debug.WriteLine(" problem setting original parameter ratios for calibration "); }
+                            catch (Exception ex) { Debug.WriteLine(" problem setting original parameter ratios for calibration " + ": " + ex.Message); }
                         }
                         calib_calculate_maxruns(user_specified_number_of_calibration_parameters);
                         Debug.WriteLine(" starting " + maxruns + " calibration runs");
@@ -6851,7 +6869,7 @@ namespace LORICA4
                                 filename = dtmfilename;             //for directory input
                                 dtm_file(filename);                 // from dtm_file(), almost all memory for the model is claimed
                             }
-                            catch { Debug.WriteLine(" failed to initialise dtm matrices"); }
+                            catch (Exception ex) { Debug.WriteLine(" failed to initialise dtm matrices" + ": " + ex.Message); }
                             try { initialise_once(); } // reading input files
                             catch { MessageBox.Show("there was a problem reading input files "); input_data_error = true; }
 
@@ -6865,7 +6883,7 @@ namespace LORICA4
 
                                 /*try { dtm_file_test(dtmfilename); }              // from dtm_file(), almost all memory for the model is claimed
 
-                                catch { Debug.WriteLine(" failed to reset dtm "); }
+                                catch (Exception ex) { Debug.WriteLine(" failed to reset dtm " + ": " + ex.Message); }
                                 
 
                                 try { initialize_once_testing(); }  // Reset Memory values instead of Allocating new memory
@@ -6909,7 +6927,7 @@ namespace LORICA4
                                     {
                                         if (checkbox_t_intervene.Checked)
                                         {
-                                            t_intervene = int.Parse(textbox_t_intervene.Text);
+                                            t_intervene = ui_int(textbox_t_intervene.Text, "t_intervene");
                                         }
 
                                         //Proglacial_Error();
@@ -7142,15 +7160,15 @@ namespace LORICA4
                                         //check whether the best run was on the edge of parameter space or inside, shift to that place and zoom out or in
                                         if (version_lux_checkbox.Checked)
                                         {
-                                            calib_shift_and_zoom(0, double.Parse(calibration_ratio_reduction_parameter_textbox.Text), double.Parse(parameter_K_textbox.Text));
+                                            calib_shift_and_zoom(0, ui_double(calibration_ratio_reduction_parameter_textbox.Text, "calibration_ratio_reduction"), ui_double(parameter_K_textbox.Text, "para_K"));
                                         }
                                         if (version_Konza_checkbox.Checked)
                                         {
-                                            calib_shift_and_zoom(0, double.Parse(calibration_ratio_reduction_parameter_textbox.Text), double.Parse(parameter_K_textbox.Text));
-                                            calib_shift_and_zoom(1, double.Parse(calibration_ratio_reduction_parameter_textbox.Text), double.Parse(parameter_diffusivity_textbox.Text));
-                                            calib_shift_and_zoom(2, double.Parse(calibration_ratio_reduction_parameter_textbox.Text), double.Parse(parameter_P0_textbox.Text));
-                                            calib_shift_and_zoom(3, double.Parse(calibration_ratio_reduction_parameter_textbox.Text), double.Parse(parameter_k1_textbox.Text));
-                                            calib_shift_and_zoom(4, double.Parse(calibration_ratio_reduction_parameter_textbox.Text), double.Parse(parameter_k2_textbox.Text));
+                                            calib_shift_and_zoom(0, ui_double(calibration_ratio_reduction_parameter_textbox.Text, "calibration_ratio_reduction"), ui_double(parameter_K_textbox.Text, "para_K"));
+                                            calib_shift_and_zoom(1, ui_double(calibration_ratio_reduction_parameter_textbox.Text, "calibration_ratio_reduction"), ui_double(parameter_diffusivity_textbox.Text, "para_diffusivity"));
+                                            calib_shift_and_zoom(2, ui_double(calibration_ratio_reduction_parameter_textbox.Text, "calibration_ratio_reduction"), ui_double(parameter_P0_textbox.Text, "para_P0"));
+                                            calib_shift_and_zoom(3, ui_double(calibration_ratio_reduction_parameter_textbox.Text, "calibration_ratio_reduction"), ui_double(parameter_k1_textbox.Text, "para_k1"));
+                                            calib_shift_and_zoom(4, ui_double(calibration_ratio_reduction_parameter_textbox.Text, "calibration_ratio_reduction"), ui_double(parameter_k2_textbox.Text, "para_k2"));
                                         }
                                     }
                                 }
@@ -7340,7 +7358,7 @@ namespace LORICA4
 
                     bench_start(); soil_update_split_and_combine_layers(); bench_end("split_combine");
                 }
-                catch { Debug.WriteLine(" failed during creep calculations"); }
+                catch (Exception ex) { Debug.WriteLine(" failed during creep calculations" + ": " + ex.Message); }
             }
 
             if (blocks_active == 1)
@@ -7366,7 +7384,7 @@ namespace LORICA4
                         }
                     }
                 }
-                catch { Debug.WriteLine(" failed during block calculations"); }
+                catch (Exception ex) { Debug.WriteLine(" failed during block calculations" + ": " + ex.Message); }
             }
 
             // Debug.WriteLine("before TI");
@@ -7553,7 +7571,7 @@ namespace LORICA4
             numfile++;
 
             int t_out = t + 1;
-            if ((Final_output_checkbox.Checked && t_out == end_time) || (Regular_output_checkbox.Checked && ((t_out) % (int.Parse(Box_years_output.Text)) == 0)))
+            if ((Final_output_checkbox.Checked && t_out == end_time) || (Regular_output_checkbox.Checked && ((t_out) % years_between_outputs == 0)))
             {
                 if (t == end_time - 1)
                 {

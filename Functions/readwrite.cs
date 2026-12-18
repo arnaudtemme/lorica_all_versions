@@ -14,7 +14,7 @@ namespace LORICA4
         {
             //only takes the DTM and calculates key derivatives and writes these to ASCII files
             try { dtm_file(dtm_input_filename_textbox.Text); }
-            catch { Debug.WriteLine("could not read DEM for derivative calculation"); }
+            catch (Exception ex) { Debug.WriteLine("could not read DEM for derivative calculation" + ": " + ex.Message); }
 
             //declare rasters and memory
             double[,] ledges, nedges, hedges, hhcliff, hlcliff, slhcliff, sllcliff, terruggedindex, ledgeheight;
@@ -65,12 +65,12 @@ namespace LORICA4
                 out_double("ruggednessindex.asc", terruggedindex);
                 Debug.WriteLine("terrain ruggedness index calculation and storage successfull");
             }
-            catch { Debug.WriteLine("terrain ruggedness index calculation or storage failed"); }
+            catch (Exception ex) { Debug.WriteLine("terrain ruggedness index calculation or storage failed" + ": " + ex.Message); }
 
             // Properties of possible ledges on the hillslope above and below each cell.
             //We need to ingest ledge positions
             try { read_integer("ledgenames.asc", ledgenames); Debug.WriteLine("ledgenames read successfully"); }
-            catch { Debug.WriteLine("ledgenames not found"); }
+            catch (Exception ex) { Debug.WriteLine("ledgenames not found" + ": " + ex.Message); }
 
             //then calculate local properties of the landscape around ledges. We expect that ledge positions may be up to 1 cell wrong.
             double maxcliffheight = 0;
@@ -128,7 +128,7 @@ namespace LORICA4
                                 }
                                 ledgeheight[row, col] = maxcliffheight;
                             }
-                            catch { }
+                            catch (Exception ex) { Debug.WriteLine("ledgeheight calculation skipped for a cell: " + ex.Message); }
                         }
                     }
                 }
@@ -392,7 +392,8 @@ namespace LORICA4
                 return;
             }
             Debug.WriteLine("reading " + filename + " into record ");
-            StreamReader sr = System.IO.File.OpenText(FILE_NAME);
+            using (StreamReader sr = System.IO.File.OpenText(FILE_NAME))
+            {
 
             //read first line: number of timesteps
             input = sr.ReadLine();
@@ -410,6 +411,7 @@ namespace LORICA4
             if (check_time_till_fields.Checked) { till_record = new int[recordsize]; }
 
             memory_records = true;
+            }
         }
         void makedailyrecords(string filename)
         {
@@ -422,7 +424,8 @@ namespace LORICA4
                 return;
             }
             Debug.WriteLine("reading " + filename + " into record ");
-            StreamReader sr = System.IO.File.OpenText(FILE_NAME);
+            using (StreamReader sr = System.IO.File.OpenText(FILE_NAME))
+            {
 
             //read first line: number of timesteps
             input = sr.ReadLine();
@@ -443,6 +446,7 @@ namespace LORICA4
             Tmax_all = new int[recordsize];
 
             memory_records_d = true;
+            }
         }
         
         /*void dtm_file_test(string name1)
@@ -526,13 +530,14 @@ namespace LORICA4
             try
             {
                 //read headers
-                StreamReader sr = System.IO.File.OpenText(FILE_NAME);
-                for (z = 1; z <= 6; z++)
+                using (StreamReader sr = System.IO.File.OpenText(FILE_NAME))
                 {
-                    inputheader[z - 1] = sr.ReadLine();
-                    //Debug.WriteLine(inputheader[z - 1]);
+                    for (z = 1; z <= 6; z++)
+                    {
+                        inputheader[z - 1] = sr.ReadLine();
+                        //Debug.WriteLine(inputheader[z - 1]);
+                    }
                 }
-                sr.Close();
 
                 if (inputheader[4].Contains("XCELLSIZE"))
                 {
@@ -624,7 +629,8 @@ namespace LORICA4
                     return;
                 }
 
-                StreamReader sr = System.IO.File.OpenText(FILE_NAME);
+                using (StreamReader sr = System.IO.File.OpenText(FILE_NAME))
+                {
 
                 //now skip over the headers.
                 for (z = 1; z <= 6; z++)
@@ -656,9 +662,9 @@ namespace LORICA4
                     row++;
 
                 }
-                sr.Close();
                 if (dem_integer_error == 1) { MessageBox.Show("Warning: Digital Elevation Model seems to only contain integer values\n LORICA can proceed, but may experience problems"); }
 
+            }
             }
         }
         void read_double(string name2, double[,] map1)
@@ -677,7 +683,8 @@ namespace LORICA4
                 return;
             }
 
-            StreamReader sr = System.IO.File.OpenText(FILE_NAME);
+            using (StreamReader sr = System.IO.File.OpenText(FILE_NAME))
+            {
 
             //read headers
             for (z = 1; z <= 6; z++)
@@ -727,6 +734,7 @@ namespace LORICA4
                 }
             }
 
+            }
         } // end read_double()
         void read_integer(string name2, int[,] map1)
         {
@@ -741,7 +749,8 @@ namespace LORICA4
                 input_data_error = true;
                 return;
             }
-            StreamReader sr = System.IO.File.OpenText(FILE_NAME);
+            using (StreamReader sr = System.IO.File.OpenText(FILE_NAME))
+            {
 
             //read headers
             for (z = 1; z <= 6; z++)
@@ -809,6 +818,7 @@ namespace LORICA4
                 }
             }
             //Debug.WriteLine("completed reading file" + FILE_NAME);
+            }
         } // end read_integer()
         void read_record(string filename, int[] record)
         {
@@ -823,7 +833,8 @@ namespace LORICA4
                 return;
             }
             // Debug.WriteLine("reading " + filename + " into record ");
-            StreamReader sr = System.IO.File.OpenText(FILE_NAME);
+            using (StreamReader sr = System.IO.File.OpenText(FILE_NAME))
+            {
 
             //read first line: number of timesteps
             input = sr.ReadLine();
@@ -862,6 +873,7 @@ namespace LORICA4
             }
             sr.Close();
 
+            }
         }
 
         public void Proglacial_Error() //Proglacial 
@@ -1127,7 +1139,7 @@ namespace LORICA4
                                 else { sw.WriteLine(nodata_value); }
                             }
                         }
-                        catch { Debug.WriteLine("out_profile: error "); }
+                        catch (Exception ex) { Debug.WriteLine("out_profile: error " + ": " + ex.Message); }
                     }
                     else  // apparently column is fixed
                     {
@@ -1139,11 +1151,11 @@ namespace LORICA4
                                 else { sw.WriteLine(nodata_value); }
                             }
                         }
-                        catch { Debug.WriteLine("out_profile: error "); }
+                        catch (Exception ex) { Debug.WriteLine("out_profile: error " + ": " + ex.Message); }
                     }
                     sw.Close();
                 }
-                catch { Debug.WriteLine("Profile could not be written"); }
+                catch (Exception ex) { Debug.WriteLine("Profile could not be written" + ": " + ex.Message); }
 
         } //WVG end out_profile
         void writesoil(int row, int col)
@@ -1355,7 +1367,7 @@ namespace LORICA4
                 {
                     sw.WriteLine("Lorica output header");
                     sw.WriteLine("year " + t);
-                    sw.WriteLine("years " + end_time + " every " + int.Parse(Box_years_output.Text));
+                    sw.WriteLine("years " + end_time + " every " + years_between_outputs);
                     sw.WriteLine("rows " + rows + " cellsize " + dx + " yllcoord " + ycoord);
                     sw.WriteLine("cols " + cols + " xllcoord " + xcoord);
                     sw.WriteLine("layers " + layers);
@@ -1363,7 +1375,7 @@ namespace LORICA4
                     sw.WriteLine("propnames elevation thickness_m density_kg_m3 coarse_kg sand_kg silt_kg clay_kg fineclay_kg youngom_kg oldom_kg");
                     sw.WriteLine("Lorica output content");
                 }
-                catch { Debug.WriteLine(" issue with writing the header of the full output file for this timestep"); }
+                catch (Exception ex) { Debug.WriteLine(" issue with writing the header of the full output file for this timestep" + ": " + ex.Message); }
                 try
                 {
                     for (row = 0; row < rows; row++)
@@ -1388,7 +1400,7 @@ namespace LORICA4
                         }
                     }
                 }
-                catch { Debug.WriteLine(" issue with writing the content of the full output file for this timestep"); }
+                catch (Exception ex) { Debug.WriteLine(" issue with writing the content of the full output file for this timestep" + ": " + ex.Message); }
                 sw.Close();
             }
         }

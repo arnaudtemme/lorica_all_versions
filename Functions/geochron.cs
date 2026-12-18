@@ -167,7 +167,10 @@ namespace LORICA4
 
             if (P_tofrom > 0)
             {
-                P_transfer = Convert.ToInt32(Math.Round(1 / P_tofrom));
+                double p_inv = Math.Round(1 / P_tofrom);
+                if (double.IsNaN(p_inv) | double.IsInfinity(p_inv) | p_inv > int.MaxValue) { p_inv = int.MaxValue; }
+                if (p_inv < 1) { p_inv = 1; }
+                P_transfer = Convert.ToInt32(p_inv);   // clamped: 1/tiny-probability would overflow int
                 for (int osl_i = 0; osl_i < ages_to.Length; osl_i++) // check for every possibly outgoing grain if it moves
                 {
 
@@ -323,8 +326,11 @@ namespace LORICA4
             int[] grains_considered = OSL_grainages_in_transport[row_OSL, col_OSL];
             int ind_start = Convert.ToInt32(Math.Round(sum_fractions * grains_considered.Length));
             int ind_end = Convert.ToInt32(Math.Round((sum_fractions + new_fraction) * grains_considered.Length));
+            // clamp to the array: Skip/Take with negative or past-the-end counts would throw or silently drop grains
+            if (ind_start < 0) { ind_start = 0; }
+            if (ind_end > grains_considered.Length) { ind_end = grains_considered.Length; }
+            if (ind_end < ind_start) { ind_end = ind_start; }
             int ind_count = ind_end - ind_start;
-            if (ind_start < 0 | ind_end > grains_considered.Length | ind_count < 0) { Debug.WriteLine("OSL grain index out of range: ind_start=" + ind_start + " ind_end=" + ind_end + " count=" + ind_count); }
 
             // Select grains that are in transport to next cell
             grains_to_next_cell.AddRange(OSL_grainages_in_transport[row_OSL, col_OSL].Skip(ind_start).Take(ind_count));

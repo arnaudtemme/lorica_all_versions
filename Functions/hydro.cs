@@ -32,7 +32,7 @@ namespace LORICA4
             double lat_rad, L1_Ra, L2_Ra, D1_Ra, D_Ra, E_Ra, R0_Ra, R1_Ra, R4_Ra, T_Ra, T7_Ra, T6_Ra, T3_Ra, T2_Ra, T1_Ra, T0_Ra, acos_in;
 
             R0_Ra = 1.95 * 0.041868; // Convert from cal/cm2/min to MJ/m2/min
-            lat_rad = Math.PI / 180 * (System.Convert.ToDouble(latitude_deg.Text) + System.Convert.ToDouble(latitude_min.Text) / 60); // latitude [rad]
+            lat_rad = Math.PI / 180 * (ui_double(latitude_deg.Text, "latitude_deg") + ui_double(latitude_min.Text, "latitude_min") / 60); // latitude [rad]
             L1_Ra = Math.Asin(Math.Cos(slope_rad) * Math.Sin(lat_rad) + Math.Sin(slope_rad) * Math.Cos(lat_rad) * Math.Cos(aspect_rad)); // equivalent latitude [rad]
             D1_Ra = Math.Cos(slope_rad) * Math.Cos(lat_rad) - Math.Sin(slope_rad) * Math.Sin(lat_rad) * Math.Cos(aspect_rad);
             if (D1_Ra == 0) { D1_Ra = 1E-10; }
@@ -397,7 +397,7 @@ namespace LORICA4
             int T_ann = temp_value_C;
 
             Random year_w = rand; // single seeded Random (see random_seed in LORICA_main.cs)
-            int n_timeseries = year_w.Next(0, System.Convert.ToInt32(daily_n.Text));
+            int n_timeseries = year_w.Next(0, Math.Max(1, ui_int(daily_n.Text, "daily_n_years")));
             // n_timeseries = 5;
 
             //Debug.WriteLine("dw.1c");

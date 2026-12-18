@@ -1469,11 +1469,13 @@ namespace LORICA4
             //save timeseries_outputs
             if (ck_timeseries_cell_waterflow_check)
             {
-                timeseries_matrix[t, timeseries_order[1]] = waterflow_m3[System.Convert.ToInt32(timeseries.timeseries_textbox_cell_row.Text), System.Convert.ToInt32(timeseries.timeseries_textbox_cell_col.Text)];
+                if (ts_cell_row < 0 | ts_cell_row >= nr | ts_cell_col < 0 | ts_cell_col >= nc) { input_data_error = true; Debug.WriteLine("timeseries cell row/col out of range: " + ts_cell_row + "," + ts_cell_col); }
+                else { timeseries_matrix[t, timeseries_order[1]] = waterflow_m3[ts_cell_row, ts_cell_col]; }
             }
             if (ck_timeseries_cell_altitude_check)
             {
-                timeseries_matrix[t, timeseries_order[2]] = dtm[System.Convert.ToInt32(timeseries.timeseries_textbox_cell_row.Text), System.Convert.ToInt32(timeseries.timeseries_textbox_cell_col.Text)];
+                if (ts_cell_row < 0 | ts_cell_row >= nr | ts_cell_col < 0 | ts_cell_col >= nc) { input_data_error = true; Debug.WriteLine("timeseries cell row/col out of range: " + ts_cell_row + "," + ts_cell_col); }
+                else { timeseries_matrix[t, timeseries_order[2]] = dtm[ts_cell_row, ts_cell_col]; }
             }
             if (ck_timeseries_net_ero_check)
             {
@@ -1563,7 +1565,7 @@ namespace LORICA4
             //	 Transmissivity, Bulk Density,              
             //   Combined Cohesion and Internal friction.
 
-            rain_intensity_m_d = Convert.ToDouble(text_ls_rel_rain_intens.Text) * rain_value_m;
+            rain_intensity_m_d = ui_double(text_ls_rel_rain_intens.Text, "para_relative_rain_intens") * rain_value_m;
 
 
             for (int row = 0; row < nr; row++)
@@ -1657,7 +1659,7 @@ namespace LORICA4
             // is the existing external input (per cell, e.g. by land cover);
             // root_decay_depth_m is a shape parameter, hard-coded here for now like
             // the friction-angle pdf parameters, pending calibration.
-            double root_decay_depth_m = Convert.ToDouble(root_coh_depth_decay_box.Text); 
+            double root_decay_depth_m = ui_double(root_coh_depth_decay_box.Text, "root_coh_decay");
 
             run_cellwise((row, col) =>
             {
@@ -1944,8 +1946,8 @@ namespace LORICA4
                     layer_slide++;
                 }
                 //C now reset layerthickness and the entire soil profile, and the elevation rasters
-                try { remove_empty_layers(donorrow, donorcol); } catch { Debug.WriteLine("failure in update all layer thicknesses"); }
-                try { update_all_layer_thicknesses(donorrow, donorcol); } catch { Debug.WriteLine("failure in update all layer thicknesses"); }
+                try { remove_empty_layers(donorrow, donorcol); } catch (Exception ex) { Debug.WriteLine("failure in update all layer thicknesses" + ": " + ex.Message); }
+                try { update_all_layer_thicknesses(donorrow, donorcol); } catch (Exception ex) { Debug.WriteLine("failure in update all layer thicknesses" + ": " + ex.Message); }
                 double old_thickness = soildepth_m[donorrow, donorcol];
                 double new_thickness = total_soil_thickness(donorrow, donorcol);
                 if (new_thickness == 0)
@@ -2058,10 +2060,10 @@ namespace LORICA4
 
                 // Reconcile layer structure and thickness
                 try { remove_empty_layers(donorrow, donorcol); }
-                catch { Debug.WriteLine("store_slid_mass_mix2: remove_empty_layers failed"); }
+                catch (Exception ex) { Debug.WriteLine("store_slid_mass_mix2: remove_empty_layers failed" + ": " + ex.Message); }
 
                 try { update_all_layer_thicknesses(donorrow, donorcol); }
-                catch { Debug.WriteLine("store_slid_mass_mix2: update_all_layer_thicknesses failed"); }
+                catch (Exception ex) { Debug.WriteLine("store_slid_mass_mix2: update_all_layer_thicknesses failed" + ": " + ex.Message); }
 
                 // Update cached soil depth for this cell
                 soildepth_m[donorrow, donorcol] = total_soil_thickness(donorrow, donorcol);
@@ -2688,7 +2690,7 @@ namespace LORICA4
                 if (maximum_allowed_deposition == large_negative_number) { maximum_allowed_deposition = 0; } else { maximum_allowed_deposition *= (-1); }
                 if (max_allowed_erosion == 0) { max_allowed_erosion = dh_tol * -1; } else { max_allowed_erosion *= (-1); }
             }
-            catch { Debug.WriteLine("failed during search for steepest descent neighbour"); }
+            catch (Exception ex) { Debug.WriteLine("failed during search for steepest descent neighbour" + ": " + ex.Message); }
         }
 
         void calculate_slide_new()
@@ -2774,7 +2776,7 @@ namespace LORICA4
                 // C: a landslide can deposit here ( if there are already ls deposits here, but the slope is not steep enough )
                 double n = 1;
                 //alternatively, hardcode some fraction of variability on rain intensity from yr to yr
-                double daily_rain_as_frct_of_annual = Convert.ToDouble(text_ls_rel_rain_intens.Text);
+                double daily_rain_as_frct_of_annual = ui_double(text_ls_rel_rain_intens.Text, "para_relative_rain_intens");
                 for (runner = number_of_data_cells - 1; runner >= 0; runner--)
                 {           // the list of cells (index) is sorted from low to high values, but flow goes from high to low
                             //so, we will now walk from highest cell to next lower cell, etc, not necessarily to a direct neighbour.
@@ -3087,7 +3089,7 @@ namespace LORICA4
                                 }
                             }
                         }
-                        catch { }
+                        catch (Exception ex) { Debug.WriteLine("landslide deposition step failed at row " + row + " col " + col + ": " + ex.Message); }
                         //move downstream with everything else
                         //we don't need to know how many meters of  material are left - it's the material in transport (kg) that we need to distribute
                         double undeposited_landslide_fraction = 1 - deposited_landslide_fraction;
@@ -3654,7 +3656,7 @@ namespace LORICA4
                                             if (layero > 0)
                                             {
                                                 try { remove_empty_layers(row, col); update_all_layer_thicknesses(row, col); }
-                                                catch { Debug.WriteLine("Error in removing empty layers after tillage"); }
+                                                catch (Exception ex) { Debug.WriteLine("Error in removing empty layers after tillage" + ": " + ex.Message); }
                                             }
 
                                         }//end if
@@ -4328,7 +4330,7 @@ namespace LORICA4
                 //Debug.WriteLine("Cr3.1, dtm = {0}", dtm[row1, col1]);
                 //displaysoil(row1, col1);
                 int layerreceiver = 0;
-                double creep_decay_depth_m = Convert.ToDouble(bt_depth_decay_textbox.Text);
+                double creep_decay_depth_m = ui_double(bt_depth_decay_textbox.Text, "bioturb_depth_decay");
 
                 double frac_overlap_lay, upperdepthdonor = 0, lowerdepthdonor = 0, upperdepthreceiver = 0, lowerdepthreceiver = 0, dsoil = 0, upp_z_lay = 0, mass_export_lay_kg;
                 bool C_done = false, lastlayer = false;
@@ -4638,7 +4640,7 @@ namespace LORICA4
                 {
                     for (col = 0; col < nc; col++)
                     {
-                        if (dtm[row, col] != nodata_value & aridity_vegetation[row, col] > 1) // if cell exists, and if there is no grass growing
+                        if (dtm[row, col] != nodata_value & aridity_vegetation != null && aridity_vegetation[row, col] > 1) // if cell exists, and if there is no grass growing (aridity_vegetation only allocated in daily-water mode)
                         {
                             int chance = rand_next(0, P_fall);
                             // Debug.WriteLine("tf2");

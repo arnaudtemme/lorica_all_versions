@@ -143,7 +143,7 @@ namespace LORICA4
                 depth -= layerthickness_m[row, col, layer] / 2;
                 double totalweight = texture_kg[row, col, layer, 0] + texture_kg[row, col, layer, 1] + texture_kg[row, col, layer, 2] + texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4] + young_SOM_kg[row, col, layer] + old_SOM_kg[row, col, layer];
                 try { Debug.WriteLine(row + " " + col + " " + t + " " + layer + " " + cumthick + " " + layerthickness_m[row, col, layer] + " " + depth + " " + z_layer + " " + texture_kg[row, col, layer, 0] + " " + texture_kg[row, col, layer, 1] + " " + texture_kg[row, col, layer, 2] + " " + texture_kg[row, col, layer, 3] + " " + texture_kg[row, col, layer, 4] + " " + young_SOM_kg[row, col, layer] + " " + old_SOM_kg[row, col, layer] + " " + young_SOM_kg[row, col, layer] / old_SOM_kg[row, col, layer] + " " + texture_kg[row, col, layer, 0] / totalweight + " " + texture_kg[row, col, layer, 1] / totalweight + " " + texture_kg[row, col, layer, 2] / totalweight + " " + texture_kg[row, col, layer, 3] / totalweight + " " + texture_kg[row, col, layer, 4] / totalweight + " " + bulkdensity[row, col, layer]); }
-                catch { Debug.WriteLine("Cannot write soilprofile"); }
+                catch (Exception ex) { Debug.WriteLine("Cannot write soilprofile" + ": " + ex.Message); }
                 depth -= layerthickness_m[row, col, layer] / 2;
                 z_layer -= layerthickness_m[row, col, layer];
                 //}
@@ -160,7 +160,7 @@ namespace LORICA4
                         cumthick += layerthickness_m[row, col, layer];
                         double totalweight = texture_kg[row, col, layer, 0] + texture_kg[row, col, layer, 1] + texture_kg[row, col, layer, 2] + texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4] + young_SOM_kg[row, col, layer] + old_SOM_kg[row, col, layer];
                         try { Debug.WriteLine(t + " " + cumthick + " " + layerthickness_m[row, col, layer] + " " + texture_kg[row, col, layer, 0] + " " + texture_kg[row, col, layer, 1] + " " + texture_kg[row, col, layer, 2] + " " + texture_kg[row, col, layer, 3] + " " + texture_kg[row, col, layer, 4] + " " + young_SOM_kg[row, col, layer] + " " + old_SOM_kg[row, col, layer] + " " + young_SOM_kg[row, col, layer] / old_SOM_kg[row, col, layer] + " " + (texture_kg[row, col, layer, 3] + texture_kg[row, col, layer, 4]) / totalweight + " " + texture_kg[row, col, layer, 2] / totalweight + " " + texture_kg[row, col, layer, 1] / totalweight); }
-                        catch { Debug.WriteLine("Cannot write soilprofile"); }
+                        catch (Exception ex) { Debug.WriteLine("Cannot write soilprofile" + ": " + ex.Message); }
                     }
                 }
             }*/
@@ -458,7 +458,7 @@ namespace LORICA4
                 while (mask != 0) { n += (int)(mask & 1); mask >>= 1; }
                 if (n > 0) { avail_cores = n; }
             }
-            catch { }
+            catch (Exception ex) { Debug.WriteLine("could not determine processor affinity: " + ex.Message); }
             max_dop = Math.Max(1, avail_cores - 2);
             Debug.WriteLine("execution plan: parallel cell-wise blocks " + (parallel_cellwise ? "ON" : "OFF") + ", cell-layers=" + cell_layer_count + " (threshold " + PARALLEL_MIN_CELL_LAYERS + "), cores=" + Environment.ProcessorCount + ", max_dop=" + max_dop);
             // non-blocking: show the box on a background thread so the model can already start while it is up
@@ -502,6 +502,27 @@ namespace LORICA4
                 }
             }
             return Math.Pow(x, exponent);
+        }
+
+        // Safe UI-input parsing: on failure, flag input_data_error, log, and warn instead of crashing
+        // with an unhandled FormatException.
+        double ui_double(string text, string name)
+        {
+            double v;
+            if (double.TryParse(text, System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.CurrentCulture, out v)) { return v; }
+            input_data_error = true;
+            Debug.WriteLine("invalid numeric input for " + name + ": '" + text + "'");
+            MessageBox.Show("Value '" + text + "' for " + name + " is not a valid number");
+            return 0.0;
+        }
+        int ui_int(string text, string name)
+        {
+            int v;
+            if (int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.CurrentCulture, out v)) { return v; }
+            input_data_error = true;
+            Debug.WriteLine("invalid integer input for " + name + ": '" + text + "'");
+            MessageBox.Show("Value '" + text + "' for " + name + " is not a valid integer");
+            return 0;
         }
 
         // Runs a per-cell body over the whole grid. Uses Parallel.For when the grid is big enough

@@ -88,7 +88,7 @@ namespace LORICA4
                     snowmelt_factor_mTd = Convert.ToDouble(snowmelt_factor_textbox.Text);
                     snow_threshold_C = Convert.ToDouble(snow_threshold_textbox.Text);
                 }
-                catch { Debug.WriteLine(" problem preparing for hourly water balance "); }
+                catch (Exception ex) { Debug.WriteLine(" problem preparing for hourly water balance " + ": " + ex.Message); }
             }
             if (input_data_error == false)
             {
@@ -242,7 +242,7 @@ namespace LORICA4
                 //displaysoil(50, 0);
                 //writesoil(0, 0);
             } //try
-            catch { Debug.WriteLine(" problem assigning starting values to matrices "); }
+            catch (Exception ex) { Debug.WriteLine(" problem assigning starting values to matrices " + ": " + ex.Message); }
 
             if (fill_sinks_before_checkbox.Checked)
             {
@@ -265,7 +265,7 @@ namespace LORICA4
                         }
                     }
                 }
-                catch { Debug.WriteLine(" problem with sink definition "); }
+                catch (Exception ex) { Debug.WriteLine(" problem with sink definition " + ": " + ex.Message); }
             }
             
             // Timeseries preparation
@@ -310,7 +310,7 @@ namespace LORICA4
                 if (timeseries.timeseries_soil_mass_checkbox.Checked) { timeseries_order[33] = number_of_outputs; number_of_outputs++; }
                 Debug.WriteLine("timeseries preparation was succesful");
             }
-            catch { Debug.WriteLine("timeseries preparation was unsuccesful"); }
+            catch (Exception ex) { Debug.WriteLine("timeseries preparation was unsuccesful" + ": " + ex.Message); }
             */
             //if ((Final_output_checkbox.Checked && t == end_time) || (Regular_output_checkbox.Checked && (t % (int.Parse(Box_years_output.Text)) == 0)))
             //Debug.WriteLine(" successfully ended initialisations  ");
@@ -407,7 +407,7 @@ namespace LORICA4
                     // snowmelt factor now assumed to be 0.004 m per degree per day, as a mean from the following paper: Hock 2003, https://www.sciencedirect.com/science/article/pii/S0022169403002579#BIB50
                     // DEVELOP I didn't take the correct parameter (DDF instead of Fm, see paper). Change to right parameter based on the paper of Gottlieb, 1980. Other developments are varying melt factors, based on month, incoming radiation etc. (See Hock 2003)
                 }
-                catch { Debug.WriteLine(" problem preparing for hourly water balance "); }
+                catch (Exception ex) { Debug.WriteLine(" problem preparing for hourly water balance " + ": " + ex.Message); }
             }
             if (check_space_soildepth.Checked && input_data_error == false)
             {
@@ -555,95 +555,95 @@ namespace LORICA4
                 if (check_space_landuse.Checked == true)  //AleG
                 {
                     // we will first once read the values from the interface, then assign them to the rows and cols. This saves time
-                    double infil1 = System.Convert.ToDouble(landuse_determinator.LU1_Inf_textbox.Text);
-                    double evap1 = System.Convert.ToDouble(landuse_determinator.LU1_Evap_textbox.Text);
-                    double kfac1 = System.Convert.ToDouble(landuse_determinator.LU1_Ero_textbox.Text);
-                    double bioprot1 = System.Convert.ToDouble(landuse_determinator.LU1_BioProt_textbox.Text);
-                    double OM1 = System.Convert.ToDouble(landuse_determinator.LU1_OM_textbox.Text);
-                    double till1 = System.Convert.ToDouble(landuse_determinator.LU1_Till_textbox.Text);
-                    double biotrate1 = System.Convert.ToDouble(landuse_determinator.LU1_BiotR_textbox.Text);
-                    double rootcoh1 = System.Convert.ToDouble(landuse_determinator.LU1_RootC_textbox.Text);
+                    double infil1 = ui_double(landuse_determinator.LU1_Inf_textbox.Text, "LU1_Inf");
+                    double evap1 = ui_double(landuse_determinator.LU1_Evap_textbox.Text, "LU1_Evap");
+                    double kfac1 = ui_double(landuse_determinator.LU1_Ero_textbox.Text, "LU1_Ero");
+                    double bioprot1 = ui_double(landuse_determinator.LU1_BioProt_textbox.Text, "LU1_BioProt");
+                    double OM1 = ui_double(landuse_determinator.LU1_OM_textbox.Text, "LU1_OM");
+                    double till1 = ui_double(landuse_determinator.LU1_Till_textbox.Text, "LU1_Till");
+                    double biotrate1 = ui_double(landuse_determinator.LU1_BiotR_textbox.Text, "LU1_BiotR");
+                    double rootcoh1 = ui_double(landuse_determinator.LU1_RootC_textbox.Text, "LU1_RootC");
 
-                    double infil2 = System.Convert.ToDouble(landuse_determinator.LU2_Inf_textbox.Text);
-                    double evap2 = System.Convert.ToDouble(landuse_determinator.LU2_Evap_textbox.Text);
-                    double kfac2 = System.Convert.ToDouble(landuse_determinator.LU2_Ero_textbox.Text);
-                    double bioprot2 = System.Convert.ToDouble(landuse_determinator.LU2_BioProt_textbox.Text);
-                    double OM2 = System.Convert.ToDouble(landuse_determinator.LU2_OM_textbox.Text);
-                    double till2 = System.Convert.ToDouble(landuse_determinator.LU2_Till_textbox.Text);
-                    double biotrate2 = System.Convert.ToDouble(landuse_determinator.LU2_BiotR_textbox.Text);
-                    double rootcoh2 = System.Convert.ToDouble(landuse_determinator.LU2_RootC_textbox.Text);
+                    double infil2 = ui_double(landuse_determinator.LU2_Inf_textbox.Text, "LU2_Inf");
+                    double evap2 = ui_double(landuse_determinator.LU2_Evap_textbox.Text, "LU2_Evap");
+                    double kfac2 = ui_double(landuse_determinator.LU2_Ero_textbox.Text, "LU2_Ero");
+                    double bioprot2 = ui_double(landuse_determinator.LU2_BioProt_textbox.Text, "LU2_BioProt");
+                    double OM2 = ui_double(landuse_determinator.LU2_OM_textbox.Text, "LU2_OM");
+                    double till2 = ui_double(landuse_determinator.LU2_Till_textbox.Text, "LU2_Till");
+                    double biotrate2 = ui_double(landuse_determinator.LU2_BiotR_textbox.Text, "LU2_BiotR");
+                    double rootcoh2 = ui_double(landuse_determinator.LU2_RootC_textbox.Text, "LU2_RootC");
 
-                    double infil3 = System.Convert.ToDouble(landuse_determinator.LU3_Inf_textbox.Text);
-                    double evap3 = System.Convert.ToDouble(landuse_determinator.LU3_Evap_textbox.Text);
-                    double kfac3 = System.Convert.ToDouble(landuse_determinator.LU3_Ero_textbox.Text);
-                    double bioprot3 = System.Convert.ToDouble(landuse_determinator.LU3_BioProt_textbox.Text);
-                    double OM3 = System.Convert.ToDouble(landuse_determinator.LU3_OM_textbox.Text);
-                    double till3 = System.Convert.ToDouble(landuse_determinator.LU3_Till_textbox.Text);
-                    double biotrate3 = System.Convert.ToDouble(landuse_determinator.LU3_BiotR_textbox.Text);
-                    double rootcoh3 = System.Convert.ToDouble(landuse_determinator.LU3_RootC_textbox.Text);
+                    double infil3 = ui_double(landuse_determinator.LU3_Inf_textbox.Text, "LU3_Inf");
+                    double evap3 = ui_double(landuse_determinator.LU3_Evap_textbox.Text, "LU3_Evap");
+                    double kfac3 = ui_double(landuse_determinator.LU3_Ero_textbox.Text, "LU3_Ero");
+                    double bioprot3 = ui_double(landuse_determinator.LU3_BioProt_textbox.Text, "LU3_BioProt");
+                    double OM3 = ui_double(landuse_determinator.LU3_OM_textbox.Text, "LU3_OM");
+                    double till3 = ui_double(landuse_determinator.LU3_Till_textbox.Text, "LU3_Till");
+                    double biotrate3 = ui_double(landuse_determinator.LU3_BiotR_textbox.Text, "LU3_BiotR");
+                    double rootcoh3 = ui_double(landuse_determinator.LU3_RootC_textbox.Text, "LU3_RootC");
 
-                    double infil4 = System.Convert.ToDouble(landuse_determinator.LU4_Inf_textbox.Text);
-                    double evap4 = System.Convert.ToDouble(landuse_determinator.LU4_Evap_textbox.Text);
-                    double kfac4 = System.Convert.ToDouble(landuse_determinator.LU4_Ero_textbox.Text);
-                    double bioprot4 = System.Convert.ToDouble(landuse_determinator.LU4_BioProt_textbox.Text);
-                    double OM4 = System.Convert.ToDouble(landuse_determinator.LU4_OM_textbox.Text);
-                    double till4 = System.Convert.ToDouble(landuse_determinator.LU4_Till_textbox.Text);
-                    double biotrate4 = System.Convert.ToDouble(landuse_determinator.LU4_BiotR_textbox.Text);
-                    double rootcoh4 = System.Convert.ToDouble(landuse_determinator.LU4_RootC_textbox.Text);
+                    double infil4 = ui_double(landuse_determinator.LU4_Inf_textbox.Text, "LU4_Inf");
+                    double evap4 = ui_double(landuse_determinator.LU4_Evap_textbox.Text, "LU4_Evap");
+                    double kfac4 = ui_double(landuse_determinator.LU4_Ero_textbox.Text, "LU4_Ero");
+                    double bioprot4 = ui_double(landuse_determinator.LU4_BioProt_textbox.Text, "LU4_BioProt");
+                    double OM4 = ui_double(landuse_determinator.LU4_OM_textbox.Text, "LU4_OM");
+                    double till4 = ui_double(landuse_determinator.LU4_Till_textbox.Text, "LU4_Till");
+                    double biotrate4 = ui_double(landuse_determinator.LU4_BiotR_textbox.Text, "LU4_BiotR");
+                    double rootcoh4 = ui_double(landuse_determinator.LU4_RootC_textbox.Text, "LU4_RootC");
 
-                    double infil5 = System.Convert.ToDouble(landuse_determinator.LU5_Inf_textbox.Text);
-                    double evap5 = System.Convert.ToDouble(landuse_determinator.LU5_Evap_textbox.Text);
-                    double kfac5 = System.Convert.ToDouble(landuse_determinator.LU5_Ero_textbox.Text);
-                    double bioprot5 = System.Convert.ToDouble(landuse_determinator.LU5_BioProt_textbox.Text);
-                    double OM5 = System.Convert.ToDouble(landuse_determinator.LU5_OM_textbox.Text);
-                    double till5 = System.Convert.ToDouble(landuse_determinator.LU5_Till_textbox.Text);
-                    double biotrate5 = System.Convert.ToDouble(landuse_determinator.LU5_BiotR_textbox.Text);
-                    double rootcoh5 = System.Convert.ToDouble(landuse_determinator.LU5_RootC_textbox.Text);
+                    double infil5 = ui_double(landuse_determinator.LU5_Inf_textbox.Text, "LU5_Inf");
+                    double evap5 = ui_double(landuse_determinator.LU5_Evap_textbox.Text, "LU5_Evap");
+                    double kfac5 = ui_double(landuse_determinator.LU5_Ero_textbox.Text, "LU5_Ero");
+                    double bioprot5 = ui_double(landuse_determinator.LU5_BioProt_textbox.Text, "LU5_BioProt");
+                    double OM5 = ui_double(landuse_determinator.LU5_OM_textbox.Text, "LU5_OM");
+                    double till5 = ui_double(landuse_determinator.LU5_Till_textbox.Text, "LU5_Till");
+                    double biotrate5 = ui_double(landuse_determinator.LU5_BiotR_textbox.Text, "LU5_BiotR");
+                    double rootcoh5 = ui_double(landuse_determinator.LU5_RootC_textbox.Text, "LU5_RootC");
 
-                    double infil6 = System.Convert.ToDouble(landuse_determinator.LU6_Inf_textbox.Text);
-                    double evap6 = System.Convert.ToDouble(landuse_determinator.LU6_Evap_textbox.Text);
-                    double kfac6 = System.Convert.ToDouble(landuse_determinator.LU6_Ero_textbox.Text);
-                    double bioprot6 = System.Convert.ToDouble(landuse_determinator.LU6_BioProt_textbox.Text);
-                    double OM6 = System.Convert.ToDouble(landuse_determinator.LU6_OM_textbox.Text);
-                    double till6 = System.Convert.ToDouble(landuse_determinator.LU6_Till_textbox.Text);
-                    double biotrate6 = System.Convert.ToDouble(landuse_determinator.LU6_BiotR_textbox.Text);
-                    double rootcoh6 = System.Convert.ToDouble(landuse_determinator.LU6_RootC_textbox.Text);
+                    double infil6 = ui_double(landuse_determinator.LU6_Inf_textbox.Text, "LU6_Inf");
+                    double evap6 = ui_double(landuse_determinator.LU6_Evap_textbox.Text, "LU6_Evap");
+                    double kfac6 = ui_double(landuse_determinator.LU6_Ero_textbox.Text, "LU6_Ero");
+                    double bioprot6 = ui_double(landuse_determinator.LU6_BioProt_textbox.Text, "LU6_BioProt");
+                    double OM6 = ui_double(landuse_determinator.LU6_OM_textbox.Text, "LU6_OM");
+                    double till6 = ui_double(landuse_determinator.LU6_Till_textbox.Text, "LU6_Till");
+                    double biotrate6 = ui_double(landuse_determinator.LU6_BiotR_textbox.Text, "LU6_BiotR");
+                    double rootcoh6 = ui_double(landuse_determinator.LU6_RootC_textbox.Text, "LU6_RootC");
 
-                    double infil7 = System.Convert.ToDouble(landuse_determinator.LU7_Inf_textbox.Text);
-                    double evap7 = System.Convert.ToDouble(landuse_determinator.LU7_Evap_textbox.Text);
-                    double kfac7 = System.Convert.ToDouble(landuse_determinator.LU7_Ero_textbox.Text);
-                    double bioprot7 = System.Convert.ToDouble(landuse_determinator.LU7_BioProt_textbox.Text);
-                    double OM7 = System.Convert.ToDouble(landuse_determinator.LU7_OM_textbox.Text);
-                    double till7 = System.Convert.ToDouble(landuse_determinator.LU7_Till_textbox.Text);
-                    double biotrate7 = System.Convert.ToDouble(landuse_determinator.LU7_BiotR_textbox.Text);
-                    double rootcoh7 = System.Convert.ToDouble(landuse_determinator.LU7_RootC_textbox.Text);
+                    double infil7 = ui_double(landuse_determinator.LU7_Inf_textbox.Text, "LU7_Inf");
+                    double evap7 = ui_double(landuse_determinator.LU7_Evap_textbox.Text, "LU7_Evap");
+                    double kfac7 = ui_double(landuse_determinator.LU7_Ero_textbox.Text, "LU7_Ero");
+                    double bioprot7 = ui_double(landuse_determinator.LU7_BioProt_textbox.Text, "LU7_BioProt");
+                    double OM7 = ui_double(landuse_determinator.LU7_OM_textbox.Text, "LU7_OM");
+                    double till7 = ui_double(landuse_determinator.LU7_Till_textbox.Text, "LU7_Till");
+                    double biotrate7 = ui_double(landuse_determinator.LU7_BiotR_textbox.Text, "LU7_BiotR");
+                    double rootcoh7 = ui_double(landuse_determinator.LU7_RootC_textbox.Text, "LU7_RootC");
 
-                    double infil8 = System.Convert.ToDouble(landuse_determinator.LU8_Inf_textbox.Text);
-                    double evap8 = System.Convert.ToDouble(landuse_determinator.LU8_Evap_textbox.Text);
-                    double kfac8 = System.Convert.ToDouble(landuse_determinator.LU8_Ero_textbox.Text);
-                    double bioprot8 = System.Convert.ToDouble(landuse_determinator.LU8_BioProt_textbox.Text);
-                    double OM8 = System.Convert.ToDouble(landuse_determinator.LU8_OM_textbox.Text);
-                    double till8 = System.Convert.ToDouble(landuse_determinator.LU8_Till_textbox.Text);
-                    double biotrate8 = System.Convert.ToDouble(landuse_determinator.LU8_BiotR_textbox.Text);
-                    double rootcoh8 = System.Convert.ToDouble(landuse_determinator.LU8_RootC_textbox.Text);
+                    double infil8 = ui_double(landuse_determinator.LU8_Inf_textbox.Text, "LU8_Inf");
+                    double evap8 = ui_double(landuse_determinator.LU8_Evap_textbox.Text, "LU8_Evap");
+                    double kfac8 = ui_double(landuse_determinator.LU8_Ero_textbox.Text, "LU8_Ero");
+                    double bioprot8 = ui_double(landuse_determinator.LU8_BioProt_textbox.Text, "LU8_BioProt");
+                    double OM8 = ui_double(landuse_determinator.LU8_OM_textbox.Text, "LU8_OM");
+                    double till8 = ui_double(landuse_determinator.LU8_Till_textbox.Text, "LU8_Till");
+                    double biotrate8 = ui_double(landuse_determinator.LU8_BiotR_textbox.Text, "LU8_BiotR");
+                    double rootcoh8 = ui_double(landuse_determinator.LU8_RootC_textbox.Text, "LU8_RootC");
 
-                    double infil9 = System.Convert.ToDouble(landuse_determinator.LU9_Inf_textbox.Text);
-                    double evap9 = System.Convert.ToDouble(landuse_determinator.LU9_Evap_textbox.Text);
-                    double kfac9 = System.Convert.ToDouble(landuse_determinator.LU9_Ero_textbox.Text);
-                    double bioprot9 = System.Convert.ToDouble(landuse_determinator.LU9_BioProt_textbox.Text);
-                    double OM9 = System.Convert.ToDouble(landuse_determinator.LU9_OM_textbox.Text);
-                    double till9 = System.Convert.ToDouble(landuse_determinator.LU9_Till_textbox.Text);
-                    double biotrate9 = System.Convert.ToDouble(landuse_determinator.LU9_BiotR_textbox.Text);
-                    double rootcoh9 = System.Convert.ToDouble(landuse_determinator.LU9_RootC_textbox.Text);
+                    double infil9 = ui_double(landuse_determinator.LU9_Inf_textbox.Text, "LU9_Inf");
+                    double evap9 = ui_double(landuse_determinator.LU9_Evap_textbox.Text, "LU9_Evap");
+                    double kfac9 = ui_double(landuse_determinator.LU9_Ero_textbox.Text, "LU9_Ero");
+                    double bioprot9 = ui_double(landuse_determinator.LU9_BioProt_textbox.Text, "LU9_BioProt");
+                    double OM9 = ui_double(landuse_determinator.LU9_OM_textbox.Text, "LU9_OM");
+                    double till9 = ui_double(landuse_determinator.LU9_Till_textbox.Text, "LU9_Till");
+                    double biotrate9 = ui_double(landuse_determinator.LU9_BiotR_textbox.Text, "LU9_BiotR");
+                    double rootcoh9 = ui_double(landuse_determinator.LU9_RootC_textbox.Text, "LU9_RootC");
 
-                    double infil10 = System.Convert.ToDouble(landuse_determinator.LU10_Inf_textbox.Text);
-                    double evap10 = System.Convert.ToDouble(landuse_determinator.LU10_Evap_textbox.Text);
-                    double kfac10 = System.Convert.ToDouble(landuse_determinator.LU10_Ero_textbox.Text);
-                    double bioprot10 = System.Convert.ToDouble(landuse_determinator.LU10_BioProt_textbox.Text);
-                    double OM10 = System.Convert.ToDouble(landuse_determinator.LU10_OM_textbox.Text);
-                    double till10 = System.Convert.ToDouble(landuse_determinator.LU10_Till_textbox.Text);
-                    double biotrate10 = System.Convert.ToDouble(landuse_determinator.LU10_BiotR_textbox.Text);
-                    double rootcoh10 = System.Convert.ToDouble(landuse_determinator.LU10_RootC_textbox.Text);
+                    double infil10 = ui_double(landuse_determinator.LU10_Inf_textbox.Text, "LU10_Inf");
+                    double evap10 = ui_double(landuse_determinator.LU10_Evap_textbox.Text, "LU10_Evap");
+                    double kfac10 = ui_double(landuse_determinator.LU10_Ero_textbox.Text, "LU10_Ero");
+                    double bioprot10 = ui_double(landuse_determinator.LU10_BioProt_textbox.Text, "LU10_BioProt");
+                    double OM10 = ui_double(landuse_determinator.LU10_OM_textbox.Text, "LU10_OM");
+                    double till10 = ui_double(landuse_determinator.LU10_Till_textbox.Text, "LU10_Till");
+                    double biotrate10 = ui_double(landuse_determinator.LU10_BiotR_textbox.Text, "LU10_BiotR");
+                    double rootcoh10 = ui_double(landuse_determinator.LU10_RootC_textbox.Text, "LU10_RootC");
 
 
                     // now we will assign them to the rows and columns
@@ -757,7 +757,7 @@ namespace LORICA4
                 //displaysoil(50, 0);
                 //writesoil(0, 0);
             } //try
-            catch { Debug.WriteLine(" problem assigning starting values to matrices "); }
+            catch (Exception ex) { Debug.WriteLine(" problem assigning starting values to matrices " + ": " + ex.Message); }
 
             if (fill_sinks_before_checkbox.Checked)
             {
@@ -780,7 +780,7 @@ namespace LORICA4
                         }
                     }
                 }
-                catch { Debug.WriteLine(" problem with sink definition "); }
+                catch (Exception ex) { Debug.WriteLine(" problem with sink definition " + ": " + ex.Message); }
             }
             // Timeseries preparation
             try
@@ -823,7 +823,7 @@ namespace LORICA4
                 if (timeseries.timeseries_soil_mass_checkbox.Checked) { timeseries_order[33] = number_of_outputs; number_of_outputs++; }
                 Debug.WriteLine("timeseries preparation was really succesful");
             }
-            catch { Debug.WriteLine("timeseries preparation was unsuccesful"); }
+            catch (Exception ex) { Debug.WriteLine("timeseries preparation was unsuccesful" + ": " + ex.Message); }
 
             //if ((Final_output_checkbox.Checked && t == end_time) || (Regular_output_checkbox.Checked && (t % (int.Parse(Box_years_output.Text)) == 0)))
             //Debug.WriteLine(" successfully ended initialisations  ");
@@ -837,20 +837,26 @@ namespace LORICA4
             // We do not yet know how many layers that corresponds to.
             // If soildepth is not zero, we will calculate the number of layers and assign thicknesses and material to them.
             int soil_layer, texture_class;
-            upper_particle_size[0] = Convert.ToDouble(soildata.upper_particle_coarse_textbox.Text);
-            upper_particle_size[1] = Convert.ToDouble(soildata.upper_particle_sand_textbox.Text);
-            upper_particle_size[2] = Convert.ToDouble(soildata.upper_particle_silt_textbox.Text);
-            upper_particle_size[3] = Convert.ToDouble(soildata.upper_particle_clay_textbox.Text);
-            upper_particle_size[4] = Convert.ToDouble(soildata.upper_particle_fine_clay_textbox.Text);
-            for (int s_ps = 0; s_ps < 5; s_ps++) { inv_sqrt_upper_particle_size[s_ps] = 1 / Math.Pow(upper_particle_size[s_ps], 0.5); }
+            upper_particle_size[0] = ui_double(soildata.upper_particle_coarse_textbox.Text, "upper_particle_coarse");
+            upper_particle_size[1] = ui_double(soildata.upper_particle_sand_textbox.Text, "upper_particle_sand");
+            upper_particle_size[2] = ui_double(soildata.upper_particle_silt_textbox.Text, "upper_particle_silt");
+            upper_particle_size[3] = ui_double(soildata.upper_particle_clay_textbox.Text, "upper_particle_clay");
+            upper_particle_size[4] = ui_double(soildata.upper_particle_fine_clay_textbox.Text, "upper_particle_fine_clay");
+            for (int s_ps = 0; s_ps < 5; s_ps++)
+            {
+                if (!(upper_particle_size[s_ps] > 0)) { input_data_error = true; MessageBox.Show("Particle size class " + s_ps + " must be > 0"); upper_particle_size[s_ps] = 1; }
+                inv_sqrt_upper_particle_size[s_ps] = 1 / Math.Pow(upper_particle_size[s_ps], 0.5);
+            }
             //calculate bulk density so that we know how much kg of material goes into a layer.  //ART this will go wrong when there are different textures in different locations, but is faster up until that time.
-            double coarsefrac = Convert.ToDouble(soildata.coarsebox.Text) / 100;
-            double sandfrac = Convert.ToDouble(soildata.sandbox.Text) / 100;
-            double siltfrac = Convert.ToDouble(soildata.siltbox.Text) / 100;
-            double clayfrac = Convert.ToDouble(soildata.claybox.Text) / 100;
-            double fclayfrac = Convert.ToDouble(soildata.fineclaybox.Text) / 100;
-            double yomfrac = Convert.ToDouble(soildata.yombox.Text) / 100; //AleG
-            double oomfrac = Convert.ToDouble(soildata.oombox.Text) / 100; //AleG
+            double coarsefrac = ui_double(soildata.coarsebox.Text, "coarsefrac") / 100;
+            double sandfrac = ui_double(soildata.sandbox.Text, "sandfrac") / 100;
+            double siltfrac = ui_double(soildata.siltbox.Text, "siltfrac") / 100;
+            double clayfrac = ui_double(soildata.claybox.Text, "clayfrac") / 100;
+            double fclayfrac = ui_double(soildata.fineclaybox.Text, "fclayfrac") / 100;
+            double yomfrac = ui_double(soildata.yombox.Text, "yomfrac") / 100; //AleG
+            double oomfrac = ui_double(soildata.oombox.Text, "oomfrac") / 100; //AleG
+            double texfracsum = coarsefrac + sandfrac + siltfrac + clayfrac + fclayfrac;
+            if (texfracsum < -0.0001 | texfracsum > 1.0001) { input_data_error = true; MessageBox.Show("Texture fractions must sum to 100% (currently " + (texfracsum * 100) + "%)"); }
             double location_bd;
             for (int row = 0; row < nr; row++)
             {
@@ -1005,20 +1011,26 @@ namespace LORICA4
             // We do not yet know how many layers that corresponds to.
             // If soildepth is not zero, we will calculate the number of layers and assign thicknesses and material to them.
             int soil_layer, texture_class;
-            upper_particle_size[0] = Convert.ToDouble(soildata.upper_particle_coarse_textbox.Text);
-            upper_particle_size[1] = Convert.ToDouble(soildata.upper_particle_sand_textbox.Text);
-            upper_particle_size[2] = Convert.ToDouble(soildata.upper_particle_silt_textbox.Text);
-            upper_particle_size[3] = Convert.ToDouble(soildata.upper_particle_clay_textbox.Text);
-            upper_particle_size[4] = Convert.ToDouble(soildata.upper_particle_fine_clay_textbox.Text);
-            for (int s_ps = 0; s_ps < 5; s_ps++) { inv_sqrt_upper_particle_size[s_ps] = 1 / Math.Pow(upper_particle_size[s_ps], 0.5); }
+            upper_particle_size[0] = ui_double(soildata.upper_particle_coarse_textbox.Text, "upper_particle_coarse");
+            upper_particle_size[1] = ui_double(soildata.upper_particle_sand_textbox.Text, "upper_particle_sand");
+            upper_particle_size[2] = ui_double(soildata.upper_particle_silt_textbox.Text, "upper_particle_silt");
+            upper_particle_size[3] = ui_double(soildata.upper_particle_clay_textbox.Text, "upper_particle_clay");
+            upper_particle_size[4] = ui_double(soildata.upper_particle_fine_clay_textbox.Text, "upper_particle_fine_clay");
+            for (int s_ps = 0; s_ps < 5; s_ps++)
+            {
+                if (!(upper_particle_size[s_ps] > 0)) { input_data_error = true; MessageBox.Show("Particle size class " + s_ps + " must be > 0"); upper_particle_size[s_ps] = 1; }
+                inv_sqrt_upper_particle_size[s_ps] = 1 / Math.Pow(upper_particle_size[s_ps], 0.5);
+            }
             //calculate bulk density so that we know how much kg of material goes into a layer.  //ART this will go wrong when there are different textures in different locations, but is faster up until that time.
-            double coarsefrac = Convert.ToDouble(soildata.coarsebox.Text) / 100;
-            double sandfrac = Convert.ToDouble(soildata.sandbox.Text) / 100;
-            double siltfrac = Convert.ToDouble(soildata.siltbox.Text) / 100;
-            double clayfrac = Convert.ToDouble(soildata.claybox.Text) / 100;
-            double fclayfrac = Convert.ToDouble(soildata.fineclaybox.Text) / 100;
-            double yomfrac = Convert.ToDouble(soildata.yombox.Text) / 100; //AleG
-            double oomfrac = Convert.ToDouble(soildata.oombox.Text) / 100; //AleG
+            double coarsefrac = ui_double(soildata.coarsebox.Text, "coarsefrac") / 100;
+            double sandfrac = ui_double(soildata.sandbox.Text, "sandfrac") / 100;
+            double siltfrac = ui_double(soildata.siltbox.Text, "siltfrac") / 100;
+            double clayfrac = ui_double(soildata.claybox.Text, "clayfrac") / 100;
+            double fclayfrac = ui_double(soildata.fineclaybox.Text, "fclayfrac") / 100;
+            double yomfrac = ui_double(soildata.yombox.Text, "yomfrac") / 100; //AleG
+            double oomfrac = ui_double(soildata.oombox.Text, "oomfrac") / 100; //AleG
+            double texfracsum = coarsefrac + sandfrac + siltfrac + clayfrac + fclayfrac;
+            if (texfracsum < -0.0001 | texfracsum > 1.0001) { input_data_error = true; MessageBox.Show("Texture fractions must sum to 100% (currently " + (texfracsum * 100) + "%)"); }
             double finerfrac; //coarsemap
             double location_bd;
 
@@ -1516,9 +1528,9 @@ namespace LORICA4
                             } // end layer
 
                             // update time series and matrices
-                            if (timeseries.timeseries_number_soil_thicker_checkbox.Checked && System.Convert.ToDouble(timeseries.timeseries_soil_thicker_textbox.Text) < depth_m) { thicker_cell[row, col] = 1; }
+                            if (timeseries.timeseries_number_soil_thicker_checkbox.Checked && ts_soil_thicker_threshold < depth_m) { thicker_cell[row, col] = 1; }
                             if (timeseries.total_average_soilthickness_checkbox.Checked) { soilthick_cell[row, col] += depth_m; }
-                            if (timeseries.timeseries_soil_depth_checkbox.Checked && System.Convert.ToInt32(timeseries.timeseries_soil_cell_row.Text) == row && System.Convert.ToInt32(timeseries.timeseries_soil_cell_col.Text) == col)
+                            if (timeseries.timeseries_soil_depth_checkbox.Checked && ts_soil_cell_row == row && ts_soil_cell_col == col)
                             {
                                 local_soil_depth_m = depth_m;
                             }
@@ -1589,7 +1601,7 @@ namespace LORICA4
 
                         // merge bottom two layers to free up one layer
                         try { combine_layers(rowwer, coller, max_soil_layers - 2, max_soil_layers - 1); }
-                        catch { Debug.WriteLine(" failed to combine layers to prepare for splitting "); }
+                        catch (Exception ex) { Debug.WriteLine(" failed to combine layers to prepare for splitting " + ": " + ex.Message); }
                     }
 
 #if DEBUG

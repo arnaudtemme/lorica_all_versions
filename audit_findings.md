@@ -40,17 +40,17 @@ implemented. **EXPLAINED** = investigated, no code change requested.
 
 | # | Finding | Location | Status |
 |---|---------|----------|--------|
-| C1 | ~90 unguarded Convert.ToDouble on landuse textboxes | initialise_update.cs:558-646 | OPEN |
-| C2 | Unguarded soil-specifier parses | initialise_update.cs:840-853, 1008-1021 | OPEN |
-| C3 | cell row/col parsed and used as array index, no bounds check | initialise_update.cs:1519-1521, geomorph.cs:1472-1476 | OPEN |
-| C4 | rand.Next inside Parallel.For body (not via rand_lock) | soil.cs:1622, 1646 | OPEN |
-| C5 | aridity_vegetation dereferenced without null check in treefall | geomorph.cs:4641 | OPEN |
-| C6 | Parses inside timestep loop (t_intervene, Box_years_output, calibration) | LORICA_main.cs:6912, 7145-7153, 7556; readwrite.cs:1358 | OPEN |
-| C7 | Unguarded parses in run path (latitude, daily_n, rain intensity, root coh, bt depth) | hydro.cs:35, 400; geomorph.cs:1566, 1660, 2777, 4331; soil.cs:2340 | OPEN |
-| C8 | 6 empty `catch { }`; ~15 catches that only Debug.WriteLine on stateful model steps | soil.cs:318, geomorph.cs:3090, debugging.cs:461, others | OPEN |
-| C9 | StreamReader not disposed (no using) | calibrate.cs:561, readwrite.cs:395...826 | OPEN |
-| C10 | Convert.ToInt32(1/P) overflow; Take(negative) throws | geochron.cs:170, 324-330 | OPEN |
-| C11 | maxruns int overflow in calibration | calibrate.cs:31 | OPEN |
+| C1 | ~90 unguarded Convert.ToDouble on landuse textboxes | initialise_update.cs:558-646 | FIXED (all 80 sites -> ui_double helper, flags input_data_error + MessageBox) |
+| C2 | Unguarded soil-specifier parses | initialise_update.cs:840-853, 1008-1021 | FIXED (ui_double + particle-size>0 and fraction-sum checks, both duplicated blocks) |
+| C3 | cell row/col parsed and used as array index, no bounds check | initialise_update.cs:1519-1521, geomorph.cs:1472-1476 | FIXED (parsed once at startup into ts_cell_*/ts_soil_cell_* fields; use sites bounds-checked) |
+| C4 | rand.Next inside Parallel.For body (not via rand_lock) | soil.cs:1622, 1646, 1822, 1846 | FIXED (rand_next; OrderBy shuffle -> Fisher-Yates with rand_next) |
+| C5 | aridity_vegetation dereferenced without null check in treefall | geomorph.cs:4641 | FIXED (null guard added) |
+| C6 | Parses inside timestep loop (t_intervene, Box_years_output, calibration) | LORICA_main.cs:6912, 7145-7153, 7556; readwrite.cs:1358 | FIXED (cached years_between_outputs / ts_* fields parsed once at startup; calibration calls use ui_double; ui_int for t_intervene) |
+| C7 | Unguarded parses in run path (latitude, daily_n, rain intensity, root coh, bt depth, ct_*) | hydro.cs:35, 400; geomorph.cs:1566, 1660, 2777, 4331; soil.cs:2340; initialise_update.cs:1531 | FIXED (ui_double/ui_int at all sites; soil-thicker threshold cached as ts_soil_thicker_threshold) |
+| C8 | 6 empty `catch { }`; ~15 catches that only Debug.WriteLine on stateful model steps | soil.cs:318, geomorph.cs:3090, debugging.cs:461, others | FIXED (no empty catches left except 2 deliberate temp-file cleanup ones; all catches now log ex.Message) |
+| C9 | StreamReader not disposed (no using) | calibrate.cs:561, readwrite.cs makerecords/makedailyrecords/dtm_file/read_double/read_integer/read_record | FIXED (all wrapped in using blocks) |
+| C10 | Convert.ToInt32(1/P) overflow; Take(negative) throws | geochron.cs:170, 324-330 | FIXED (clamped to [1, int.MaxValue]; ind_start/ind_end clamped to array bounds) |
+| C11 | maxruns int overflow in calibration | calibrate.cs:31 | FIXED (computed in double, clamped to int.MaxValue with input_data_error) |
 
 ## D. Naming / units-in-names (renames are invasive; do last)
 

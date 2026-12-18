@@ -28,7 +28,9 @@ namespace LORICA4
                 }
             try { calib_levels = Convert.ToInt32(calibration_levels_textbox.Text); }
             catch { input_data_error = true; MessageBox.Show("Calibration iterations must be an integer"); }
-            maxruns = calib_levels * Convert.ToInt32(Math.Pow(ratiowords.Length, calibparacount));
+            double maxruns_d = (double)calib_levels * Math.Pow(ratiowords.Length, calibparacount);
+            if (double.IsNaN(maxruns_d) | double.IsInfinity(maxruns_d) | maxruns_d > int.MaxValue) { input_data_error = true; MessageBox.Show("Calibration run count too large"); maxruns_d = int.MaxValue; }
+            maxruns = Convert.ToInt32(maxruns_d);   // compute in double first: the int product can overflow
             Debug.WriteLine(" the number of runs for calibration will be " + maxruns);
         }
 
@@ -69,7 +71,7 @@ namespace LORICA4
                     }
                 }
             }
-            catch { Debug.WriteLine(" problem adapting parameters and ratios "); }
+            catch (Exception ex) { Debug.WriteLine(" problem adapting parameters and ratios " + ": " + ex.Message); }
         }
 
         private void calib_prepare_report()
@@ -93,7 +95,7 @@ namespace LORICA4
                         sw.WriteLine(" erodibility_K potential_creep_kg P0_pot_weath_rate_m_y k1 k2 Pa_min_weath_rate_m_y");
                     }
                 }
-                catch { Debug.WriteLine(" issue with writing the header of the calibration log file"); }
+                catch (Exception ex) { Debug.WriteLine(" issue with writing the header of the calibration log file" + ": " + ex.Message); }
             }
             Debug.WriteLine(" calib tst - calib_prepare_rep - added first line to file" + FILENAME);
         }
@@ -118,7 +120,7 @@ namespace LORICA4
                         sw.WriteLine(run_number + " " + objective_fnct_result + " " + advection_erodibility + " " + potential_creep_kg_m2_y + " " + P0_pot_weath_rate_m_y + " " + weath_k1_m + " " + weath_k2_m + " " + Pa_min_weath_rate_m_y);
                     }
                 }
-                catch { Debug.WriteLine(" issue with writing a line in the calibration log file"); }
+                catch (Exception ex) { Debug.WriteLine(" issue with writing a line in the calibration log file" + ": " + ex.Message); }
             }
             Debug.WriteLine(" calib tst - calib_update_rep - added line to file " + FILENAME);
         }
@@ -558,7 +560,8 @@ namespace LORICA4
                 MessageBox.Show("No such file: " + obsfile);
                 return (-1);
             }
-            StreamReader sr = System.IO.File.OpenText(obsfile);
+            using (StreamReader sr = System.IO.File.OpenText(obsfile))
+            {
             //read header line (and do nothing with it)
             try
             {
@@ -595,10 +598,10 @@ namespace LORICA4
 
                 }
                 //Array.Resize(observations)
-                sr.Close();
                 //we now have the observations stored, and the output file prepared
             }
             catch { Debug.WriteLine(" failed to read all observations from file " + obsfile); input_data_error = true; }
+            }
 
 
             //this function evaluates model performance after every model run
@@ -700,7 +703,7 @@ namespace LORICA4
                                         //Debug.WriteLine(" obshorizon now " + obshorizon + " with depth " + observations[obsnumber, 3 + 6 * obshorizon] + " lyr " + lyr + " begin " + lyr_begin_depth_m + " end " + lyr_end_depth_m);
                                     }
                                 }
-                                catch { Debug.WriteLine("error - failed during calculation of local errors "); }
+                                catch (Exception ex) { Debug.WriteLine("error - failed during calculation of local errors " + ": " + ex.Message); }
                                 //Debug.WriteLine(" no more horizons eligible or available after hor " + obshorizon + " lyr now " + lyr + " end depth " + lyr_end_depth_m);
                                 if (horizonchanged == false)
                                 {
@@ -765,7 +768,7 @@ namespace LORICA4
 
                 }
             }
-            catch { Debug.WriteLine("error - failed during calculation of initial errors "); }
+            catch (Exception ex) { Debug.WriteLine("error - failed during calculation of initial errors " + ": " + ex.Message); }
             //we now know the sum of normalized errors for all locations. Divide by number of observations (=locations) to compare with errors in the depth-averages for the entire area
             all_locations_error /= obsnumber;
             try
@@ -785,7 +788,7 @@ namespace LORICA4
                 clayfract = claysum / fineearthsum;
                 OMfract = OMsum / fineearthsum;
             }
-            catch { Debug.WriteLine("  failed during calculation of simulated domain sums"); }
+            catch (Exception ex) { Debug.WriteLine("  failed during calculation of simulated domain sums" + ": " + ex.Message); }
             //the average values of the observations are calculated here
             double OM_obs_depth_sum = 0, coarse_obs_depth_sum = 0, sand_obs_depth_sum = 0, silt_obs_depth_sum = 0, clay_obs_depth_sum = 0, depth_sum = 0;
             double OM_obs_fract, coarse_obs_fract, sand_obs_fract, silt_obs_fract, clay_obs_fract;
@@ -809,7 +812,7 @@ namespace LORICA4
                 }
                 Debug.WriteLine(" finished adding observations ");
             }
-            catch { Debug.WriteLine(" error - failed during calculation of observed domain sums"); }
+            catch (Exception ex) { Debug.WriteLine(" error - failed during calculation of observed domain sums" + ": " + ex.Message); }
             OM_obs_fract = OM_obs_depth_sum / depth_sum;
             coarse_obs_fract = coarse_obs_depth_sum / depth_sum;
             sand_obs_fract = sand_obs_depth_sum / depth_sum;

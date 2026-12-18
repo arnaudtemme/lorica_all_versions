@@ -296,7 +296,7 @@ namespace LORICA4
                         }
                     });
             }
-            catch { Debug.WriteLine(" Soil physical weathering calculation threw an exception"); }
+            catch (Exception ex) { Debug.WriteLine(" Soil physical weathering calculation threw an exception" + ": " + ex.Message); }
 
         }
 
@@ -315,7 +315,7 @@ namespace LORICA4
                     });
 
             }
-            catch { }
+            catch (Exception ex) { Debug.WriteLine("SPITS aeolian deposition failed: " + ex.Message); }
         }
 
         void soil_chemical_weathering()
@@ -1302,7 +1302,7 @@ namespace LORICA4
                 }
 
             }
-            catch { Debug.WriteLine(" Error in bioturbation calculations in timestep {)}", t); }
+            catch (Exception ex) { Debug.WriteLine(" Error in bioturbation calculations in timestep {0}: {1}", t, ex.Message); }
 
         } // nieuwe code van Arnaud
 
@@ -1491,7 +1491,7 @@ namespace LORICA4
                 }
 
             }
-            catch { Debug.WriteLine(" Error in bioturbation calculations in timestep {0}", t); }
+            catch (Exception ex) { Debug.WriteLine(" Error in bioturbation calculations in timestep {0}: {1}", t, ex.Message); }
 
         } // only upward movement of particles, like ants bringing up soil material
 
@@ -1619,7 +1619,7 @@ namespace LORICA4
                                         {
                                             for (int ind = 0; ind < OSL_grainages[uphrow, uphcol, lay].Length; ind++)
                                             {
-                                                if ((rand.Next(0, 10000) < P_mixing ? 1 : 0) == 1)
+                                                if ((rand_next(0, 10000) < P_mixing ? 1 : 0) == 1)
                                                 {
                                                     mixedgrains.Add(OSL_grainages[uphrow, uphcol, lay][ind]);
                                                     mixedgrains_da.Add(OSL_depositionages[uphrow, uphcol, lay][ind]);
@@ -1643,7 +1643,7 @@ namespace LORICA4
                                     // make indices based on list lengths
                                     int[] indices = new int[mixedgrains.ToArray().Length];
                                     for (int ii = 0; ii < indices.Length; ii++) { indices[ii] = ii; }
-                                    indices = indices.OrderBy(x => rand.Next()).ToArray();
+                                    for (int si = indices.Length - 1; si > 0; si--) { int sj = rand_next(0, si + 1); int tmp = indices[si]; indices[si] = indices[sj]; indices[sj] = tmp; }   // Fisher-Yates with thread-safe rand_next
                                     int[] indices_da = new int[indices.Length];
                                     int[] indices_su = new int[indices.Length];
                                     for (int ii = 0; ii < indices.Length; ii++) { indices_da[ii] = indices[ii]; indices_su[ii] = indices[ii]; }
@@ -1819,7 +1819,7 @@ namespace LORICA4
                                     {
                                         for (int ind = 0; ind < OSL_grainages[uphrow, uphcol, lay].Length; ind++)
                                         {
-                                            if ((rand.Next(0, 10000) < P_mixing ? 1 : 0) == 1)
+                                            if ((rand_next(0, 10000) < P_mixing ? 1 : 0) == 1)
                                             {
                                                 mixedgrains.Add(OSL_grainages[uphrow, uphcol, lay][ind]);
                                                 mixedgrains_da.Add(OSL_depositionages[uphrow, uphcol, lay][ind]);
@@ -1843,7 +1843,7 @@ namespace LORICA4
                                 // make indices based on list lengths
                                 int[] indices = new int[mixedgrains.ToArray().Length];
                                 for (int ii = 0; ii < indices.Length; ii++) { indices[ii] = ii; }
-                                indices = indices.OrderBy(x => rand.Next()).ToArray();
+                                for (int si = indices.Length - 1; si > 0; si--) { int sj = rand_next(0, si + 1); int tmp = indices[si]; indices[si] = indices[sj]; indices[sj] = tmp; }   // Fisher-Yates with thread-safe rand_next
                                 int[] indices_da = new int[indices.Length];
                                 int[] indices_su = new int[indices.Length];
                                 for (int ii = 0; ii < indices.Length; ii++) { indices_da[ii] = indices[ii]; indices_su[ii] = indices[ii]; }
@@ -1999,7 +1999,7 @@ namespace LORICA4
                         }
                     });
             }
-            catch { Debug.WriteLine(" Crash in litter cycle "); }
+            catch (Exception ex) { Debug.WriteLine(" Crash in litter cycle " + ": " + ex.Message); }
         }
 
         void soil_carbon_cycle()
@@ -2172,7 +2172,7 @@ namespace LORICA4
                 }
 
             }
-            catch { Debug.WriteLine(" Crash in soil SOM cycle "); }
+            catch (Exception ex) { Debug.WriteLine(" Crash in soil SOM cycle " + ": " + ex.Message); }
 
         }
 
@@ -2331,14 +2331,14 @@ namespace LORICA4
                     timeseries_matrix[t, timeseries_order[26]] = total_fine_eluviated_mass_kg;
                 }
             }
-            catch { Debug.WriteLine(" Problem occurred in translocation calculation"); }
+            catch (Exception ex) { Debug.WriteLine(" Problem occurred in translocation calculation" + ": " + ex.Message); }
         }
 
         void soil_clay_translocation_Jagercikova()
         {
             double ct_adv0_all, ct_dd_all;
-            ct_adv0_all = Convert.ToDouble(ct_v0_Jagercikova.Text);
-            ct_dd_all = Convert.ToDouble(ct_dd_Jagercikova.Text);
+            ct_adv0_all = ui_double(ct_v0_Jagercikova.Text, "ct_v0_Jagercikova");
+            ct_dd_all = ui_double(ct_dd_Jagercikova.Text, "ct_dd_Jagercikova");
             total_fine_eluviated_mass_kg = 0;
             double[,] eluviated_cell_kg = new double[nr, nc];
 
@@ -2465,7 +2465,7 @@ namespace LORICA4
                 }
 
             }
-            catch { Debug.WriteLine(" Problem occurred in translocation calculation"); }
+            catch (Exception ex) { Debug.WriteLine(" Problem occurred in translocation calculation" + ": " + ex.Message); }
         }
 
         void soil_silt_translocation()
@@ -2524,7 +2524,7 @@ namespace LORICA4
                         }
                     });
             }
-            catch { Debug.WriteLine(" Problem occurred in translocation calculation"); }
+            catch (Exception ex) { Debug.WriteLine(" Problem occurred in translocation calculation" + ": " + ex.Message); }
         }
 
         void soil_decalcification()
