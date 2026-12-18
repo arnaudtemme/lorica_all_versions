@@ -16,7 +16,7 @@ implemented. **EXPLAINED** = investigated, no code change requested.
 | A4 | Outflow test only checked diagonal neighbours and treated row/col 0 as outside | geomorph.cs:649-655 | FIXED (`!((i==0)&&(j==0))`, `<0`/`>=nr`/`>=nc`) |
 | A5 | Creep layer-overlap vars never advanced (inter-cell creep dead) | geomorph.cs:4333, 4383, 4536 | OPEN |
 | A6 | Tilting no-op due to integer division (`col / nc`) | geomorph.cs:5149-5152 | FIXED (double casts) |
-| A7 | Uplift compares `row > lift_location` but `lift_location` is the user-entered row/col number, not the mode; `lift_type` ignored | geomorph.cs:5170-5176, LORICA_main.cs:6592-6619 | EXPLAINED (see notes below) |
+| A7 | Uplift compared `lift_location` (user row/col number) to mode constants and ignored `lift_type`; UI never set lift_type 3 (copy-paste used row_more_than twice) | geomorph.cs calculate_uplift, LORICA_main.cs:6612-6615 | FIXED (branch on lift_type 0-3 with row/col </>; radio_lift_col_more_than now sets type 3) |
 | A8 | Blocks rolled uphill (sign inverted in all 8 branches); `Blocklist.Remove` inside foreach; `X_col == nr` typo | blocks.cs:170-290 | FIXED (directions flipped, in-loop Removes deleted, off-domain handled by loop-top bounds check) |
 | A9 | Treefall angle converted twice (Atan result treated as degrees) | geomorph.cs:4692, 4859 | FIXED (`dh_rad = dh_deg`) |
 | A10 | Treefall young SOM deposited into old_SOM_kg | geomorph.cs:4894-4895 | FIXED (`tree_fall_om[1]` -> young_SOM_kg) |

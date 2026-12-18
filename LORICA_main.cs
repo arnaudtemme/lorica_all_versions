@@ -6612,7 +6612,7 @@ namespace LORICA4
                             if (radio_lift_row_less_than.Checked) { lift_type = 0; }
                             if (radio_lift_row_more_than.Checked) { lift_type = 1; }
                             if (radio_lift_col_less_than.Checked) { lift_type = 2; }
-                            if (radio_lift_row_more_than.Checked) { lift_type = 3; }
+                            if (radio_lift_col_more_than.Checked) { lift_type = 3; }
                             if (lift_type == 0)
                             {
                                 try { lift_location = int.Parse(text_lift_row_less.Text); }

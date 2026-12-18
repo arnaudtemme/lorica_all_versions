@@ -5169,10 +5169,11 @@ namespace LORICA4
             {
                 for (col = 0; col < nc; col++)
                 {
-                    if (lift_location == 0 && row > lift_location) { dtm[row, col] += lift_intensity; }
-                    if (lift_location == 1 && row > lift_location) { dtm[row, col] += lift_intensity; }
-                    if (lift_location == 2 && row > lift_location) { dtm[row, col] += lift_intensity; }
-                    if (lift_location == 3 && row > lift_location) { dtm[row, col] += lift_intensity; }
+                    // lift_type comes from the radio buttons; lift_location is the user-entered row/col threshold
+                    if (lift_type == 0 && row < lift_location) { dtm[row, col] += lift_intensity; }   // rows less than
+                    if (lift_type == 1 && row > lift_location) { dtm[row, col] += lift_intensity; }   // rows more than
+                    if (lift_type == 2 && col < lift_location) { dtm[row, col] += lift_intensity; }   // cols less than
+                    if (lift_type == 3 && col > lift_location) { dtm[row, col] += lift_intensity; }   // cols more than
                 }
             }
         }
