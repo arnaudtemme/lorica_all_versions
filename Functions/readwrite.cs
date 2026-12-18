@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
 using System.Xml;
@@ -30,7 +31,7 @@ namespace LORICA4
             ledgenames = new int[nr, nc];
             int runner = 0;
 
-            //Topographic Ruggedness Index (Riley, S.J., DeGloria, S.D., Elliot, R., 1999. A terrain ruggedness index that quantifies topographic heterogeneity. Intermt. J. Sci. 5, 2327.)
+            //Topographic Ruggedness Index (Riley, S.J., DeGloria, S.D., Elliot, R., 1999. A terrain ruggedness index that quantifies topographic heterogeneity. Intermt. J. Sci. 5, 23-27.)
             double sum_squared_difference = 0; int num_nbs = 0;
             try
             {
@@ -1402,7 +1403,7 @@ namespace LORICA4
                 RestoreDirectory = false
             };
             if (ofd.ShowDialog() != DialogResult.OK) return;
-            cfgname = ofd.FileName;
+            string newCfgName = ofd.FileName;   // committed to cfgname only after a successful read
 
             var settings = new XmlReaderSettings
             {
@@ -1416,6 +1417,57 @@ namespace LORICA4
             int read_error = 0;
             int totalExpected = 0, totalFound = 0;
             var missing = new List<string>();
+            var duplicates = new List<string>();
+            var badValues = new List<string>();
+            string rootName = null;
+
+            // Keys whose values must parse as numbers. Validated with CurrentCulture, the same
+            // culture the double.Parse calls at run time use, so a value accepted here will not
+            // fail later (and vice versa). Invalid values are dropped before applying, so the
+            // current UI value is kept and the user is warned instead of getting a silent fallback.
+            var numericKeys = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "para_m","para_n","para_p","para_K","para_ero_threshold","para_rock_protection_const","para_bio_protection_const","para_selectivity",
+                "para_plough_depth","para_tillage_constant",
+                "para_P0","para_k1","para_k2","para_Pa",
+                "para_absolute_rain_intens","para_relative_rain_intens","minimum_slope_for_movement_tan","runout_ratio","root_coh","root_coh_decay",
+                "para_diffusivity",
+                "tf_width","tf_depth","tf_growth","tf_age","tf_freq",
+                "hardlayerthickness","hardlayerelevation","hardlayerdensity","hardlayerweath","blockweath","blockminsize",
+                "weath_rate_constant","constant1","constant2","size_coarse","size_sand","size_silt","size_clay","size_fine",
+                "chemical_weathering_constant","constant3","constant4","neoform_rate_constant","constant5","constant6",
+                "surface_coarse","surface_sand","surface_silt","surface_clay","surface_fine_clay",
+                "max_eluviation","eluviation_coefficient","ct_v0_Jagercikova","ct_dd_Jagercikova",
+                "potential_bioturb","bioturb_depth_decay",
+                "carbon_input","carbon_depth_decay","carbon_hum_fraction","carbon_y_decomp","carbon_y_depth_decay","carbon_o_decomp","carbon_o_depth_decay",
+                "ngrains","bleachingdepth","inherited_age",
+                "metBe10_input_rate","metBe10_dd","Be10_decay","metBe10_clay","met10Be_inherited",
+                "isBe10_sp_input","isBe10_mu_input","isBe10_inherited","attlength_sp","attlength_mu",
+                "isC14_sp_input","isC14_mu_input","C14_decay","isC14_inherited",
+                "melt_rate_m_1971","melt_rate_m_1972",
+                "sand_ratio","silt_ratio","clay_ratio",
+                "dailyP","dailyET0","dailyD","dailyT_avg","dailyT_min","dailyT_max",
+                "latitude_deg","latitude_min","snowmelt_factor","snowmelt_threshold","daily_n_years",
+                "soildepth_constant_value","landuse_constant_value","tillfields_constant_value","rain_constant_value","infil_constant_value","evap_constant_value",
+                "max_soil_layers","layer_thickness","layer_thickness_increase",
+                "number_runs",
+                "calibration_num_paras_string","calibration_levels","calibration_ratio_reduction_per_level",
+                "years_between_outputs",
+                "waterflow_threshold","erosion_threshold","deposition_threshold","cell_row","cell_col",
+                "soil_cell","soil_col","coarser_fraction","thicker_threshold",
+                "coarsefrac","sandfrac","siltfrac","clayfrac","fclayfrac","yomfrac","oomfrac"
+            };
+            for (int lu = 1; lu <= 10; lu++)
+            {
+                numericKeys.Add("LU" + lu + "_Ero"); numericKeys.Add("LU" + lu + "_Inf"); numericKeys.Add("LU" + lu + "_Evap");
+                numericKeys.Add("LU" + lu + "_BioProt"); numericKeys.Add("LU" + lu + "_OM"); numericKeys.Add("LU" + lu + "_Till");
+                numericKeys.Add("LU" + lu + "_Biot"); numericKeys.Add("LU" + lu + "_RootC");
+            }
+            // Combo-box indices, written as integers
+            var intKeys = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "rockweath_method", "bt_depth_function", "som_cycle_algorithm"
+            };
 
             // Helper: expected keys list
             List<string> K(params string[] keys) => new List<string>(keys);
@@ -1489,15 +1541,17 @@ namespace LORICA4
 
             try
             {
-                using (var scan = XmlReader.Create(cfgname, settings))
+                using (var scan = XmlReader.Create(newCfgName, settings))
                 {
                     while (scan.Read())
                     {
                         if (scan.NodeType != XmlNodeType.Element) continue;
+                        if (scan.Depth == 0 && rootName == null) rootName = scan.Name;
 
                         string name = scan.Name;
                         if (!sectionNames.Contains(name)) continue;
 
+                        if (sections.ContainsKey(name)) duplicates.Add(name);   // last occurrence wins; reported in the summary
                         using (var sub = scan.ReadSubtree())
                         {
                             var d = ReadDict(sub);
@@ -1528,14 +1582,44 @@ namespace LORICA4
                 Dictionary<string, string> d;
                 if (sections.TryGetValue(name, out d))
                 {
+                    double dnum; int inum;
                     foreach (var key in expectedKeys)
-                        if (d.ContainsKey(key)) totalFound++;
-                    apply(d);
+                    {
+                        if (!d.ContainsKey(key))
+                        {
+                            string msg = name + "." + key;
+                            Debug.WriteLine("missing key " + msg);
+                            missing.Add(msg);
+                            continue;
+                        }
+                        totalFound++;
+                        string val = d[key];
+                        if (numericKeys.Contains(key) &&
+                            !double.TryParse(val, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out dnum))
+                        {
+                            badValues.Add(name + "." + key + " = '" + val + "' is not a number; keeping current value");
+                            d.Remove(key);   // invalid numeric values are not applied
+                        }
+                        else if (intKeys.Contains(key) &&
+                                 !int.TryParse(val, NumberStyles.Integer, CultureInfo.CurrentCulture, out inum))
+                        {
+                            badValues.Add(name + "." + key + " = '" + val + "' is not an integer; keeping current value");
+                            d.Remove(key);
+                        }
+                    }
+                    try { apply(d); }
+                    catch (Exception ex)
+                    {
+                        read_error = Math.Max(read_error, errCode);
+                        string msg = "failed to apply section " + name + ": " + ex.Message;
+                        Debug.WriteLine(msg);
+                        missing.Add(msg);
+                    }
                 }
                 else
                 {
                     read_error = Math.Max(read_error, errCode);
-                    string msg = "missing " + name;
+                    string msg = "missing section " + name;
                     Debug.WriteLine(msg);
                     missing.Add(msg);
                 }
@@ -1582,7 +1666,7 @@ namespace LORICA4
                 "landsliding_active", "radio_ls_absolute", "radio_ls_fraction",
                 "para_absolute_rain_intens", "para_relative_rain_intens",
                 "radio_ls_mix_1", "radio_ls_mix_2", "radio_ls_mix_3",
-                "minimum_slope_for_movement_tan"
+                "minimum_slope_for_movement_tan", "runout_ratio", "root_coh", "root_coh_decay"
             ), d =>
             {
                 bool b;
@@ -1645,7 +1729,7 @@ namespace LORICA4
                 soildata.upper_particle_fine_clay_textbox.Text = GetStr(d, "size_fine", soildata.upper_particle_fine_clay_textbox.Text);
             });
 
-            ApplySection("Chemical_weathering", K("chem_weath_active", "chemical_weathering_constant", "constant3", "constant4", "surface_coarse", "surface_sand", "surface_silt", "surface_clay", "surface_fine_clay"), d =>
+            ApplySection("Chemical_weathering", K("chem_weath_active", "chemical_weathering_constant", "constant3", "constant4", "neoform_rate_constant", "constant5", "constant6", "surface_coarse", "surface_sand", "surface_silt", "surface_clay", "surface_fine_clay"), d =>
             {
                 bool b;
                 if (TryGetBool(d, "chem_weath_active", soil_chem_weath_checkbox.Checked, out b)) soil_chem_weath_checkbox.Checked = b;
@@ -1662,7 +1746,7 @@ namespace LORICA4
                 soildata.specific_area_fine_clay_textbox.Text = GetStr(d, "surface_fine_clay", soildata.specific_area_fine_clay_textbox.Text);
             });
 
-            ApplySection("Clay_dynamics", K("clay_dynamics_active", "neoform_rate_constant", "constant5", "constant6", "max_eluviation", "eluviation_coefficient", "ct_Jagercikova_active", "ct_v0_Jagercikova", "ct_dd_Jagercikova"), d =>
+            ApplySection("Clay_dynamics", K("clay_dynamics_active", "max_eluviation", "eluviation_coefficient", "ct_Jagercikova_active", "ct_v0_Jagercikova", "ct_dd_Jagercikova"), d =>
             {
                 bool b;
                 if (TryGetBool(d, "clay_dynamics_active", soil_clay_transloc_checkbox.Checked, out b)) soil_clay_transloc_checkbox.Checked = b;
@@ -1971,6 +2055,9 @@ namespace LORICA4
                 }
             });
 
+            // commit the new config file name only now that the read succeeded
+            cfgname = newCfgName;
+
             // UI updates
             this.Text = basetext + " (" + Path.GetFileName(cfgname) + ")";
             start_button.Enabled = true;
@@ -1979,7 +2066,25 @@ namespace LORICA4
             // Summary box (no icon), always shown
             double pct = totalExpected > 0 ? (100.0 * totalFound / totalExpected) : 100.0;
             string summary = $"Read {totalFound} of {totalExpected} entries ({pct:F1}%).";
-            string details = missing.Count > 0 ? ("\n" + string.Join("\n", missing)) : "";
+            if (rootName != null && rootName != "Parms")
+                summary += "\nWarning: unexpected root element <" + rootName + "> (expected <Parms>); file was still read.";
+            if (duplicates.Count > 0)
+                summary += "\nWarning: duplicate sections, last one used: " + string.Join(", ", duplicates);
+            if (badValues.Count > 0)
+            {
+                summary += "\nInvalid values (current UI value kept):";
+                int shownBad = Math.Min(badValues.Count, 20);
+                for (int bi = 0; bi < shownBad; bi++) summary += "\n  " + badValues[bi];
+                if (badValues.Count > shownBad) summary += "\n  ...and " + (badValues.Count - shownBad) + " more";
+            }
+            string details = "";
+            if (missing.Count > 0)
+            {
+                details = "\nMissing or not applied:";
+                int shownMiss = Math.Min(missing.Count, 20);
+                for (int mi = 0; mi < shownMiss; mi++) details += "\n  " + missing[mi];
+                if (missing.Count > shownMiss) details += "\n  ...and " + (missing.Count - shownMiss) + " more";
+            }
             string text = summary;
 
             if (read_error == 2) text = summary + "\nError in some XML lines (CalibrationSensitivity)." + details;
@@ -1989,8 +2094,6 @@ namespace LORICA4
         }
         private void menuItemConfigFileSave_Click(object sender, System.EventArgs e)
         {
-            XmlTextWriter xwriter;
-
             if ((sender == menuItemConfigFileSaveAs) || (cfgname == null))
             {
 
@@ -2009,17 +2112,21 @@ namespace LORICA4
             }
             if (cfgname != null)
             {
-
-                //Create a new XmlTextWriter.
-                xwriter = new XmlTextWriter(cfgname, System.Text.Encoding.UTF8)
+                string tempName = cfgname + ".tmp";
+                XmlWriter xwriter = null;
+                try
                 {
-                    //Write the beginning of the document including the 
-                    //document declaration. Standalone is true. 
-                    //Use indentation for readability.
-                    Formatting = Formatting.Indented,
-                    Indentation = 4
+                var wsettings = new XmlWriterSettings
+                {
+                    Encoding = System.Text.Encoding.UTF8,
+                    Indent = true,
+                    IndentChars = "    ",
+                    OmitXmlDeclaration = false
                 };
 
+                //Write to a temp file first; the real config is replaced only after a complete write,
+                //so a crash mid-save cannot leave a truncated config behind.
+                xwriter = XmlWriter.Create(tempName, wsettings);
                 xwriter.WriteStartDocument(true);
 
                 //Write the beginning of the "data" element. This is 
@@ -2444,14 +2551,24 @@ namespace LORICA4
                 xwriter.WriteEndElement();
                 xwriter.WriteEndElement();
                 xwriter.WriteEndDocument();
-
-                //Flush the xml document to the underlying stream and
-                //close the underlying stream. The data will not be
-                //written out to the stream until either the Flush()
-                //method is called or the Close() method is called.
                 xwriter.Close();
 
+                //commit: replace the target file only after the temp file was fully written
+                if (File.Exists(cfgname)) File.Delete(cfgname);
+                File.Move(tempName, cfgname);
+
                 this.Text = basetext + " (" + Path.GetFileName(cfgname) + ")";
+                }
+                catch (Exception ex)
+                {
+                    try { if (File.Exists(tempName)) File.Delete(tempName); } catch { }
+                    Debug.WriteLine("Failed to save configuration: " + ex);
+                    MessageBox.Show(this, "Could not save configuration to " + cfgname + ":\n" + ex.Message, "Save failed");
+                }
+                finally
+                {
+                    if (xwriter != null) { try { xwriter.Close(); } catch { } }
+                }
             }
         }
         private void read_soil_elevation_distance_from_output(int time, string dir)
